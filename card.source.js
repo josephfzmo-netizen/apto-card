@@ -130,6 +130,13 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 & .wide .node,& .wide .node:hover{min-width:150px;max-width:230px}
 & .node[aria-pressed=true]{border:2px solid var(--ap-acc)}
 & .edge{width:max-content;max-width:150px;position:absolute;z-index:2;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:6px;padding:0 6px;font-size:12px;line-height:16px;max-width:130px;text-align:center}
+& .graph{margin:0 0 14px}
+& .plot{position:relative}
+& .plot svg{display:block}
+& .gl{position:absolute;left:0;top:0;width:max-content;max-width:130px;padding:0 3px;border-radius:4px;background:var(--ap-bg);font-size:12px;line-height:15px;text-align:center}
+& .xname{text-align:right}
+& .legend svg{vertical-align:middle}
+& .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
 & .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
 & canvas{display:block;max-width:100%}
 & .stage{position:relative;margin:0 0 4px}
@@ -256,11 +263,12 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const pointers = new Map();
       let gap = 0;
       const nearer = (factor) => { zoom = Math.max(0.35, Math.min(3, zoom * factor)); };
-      canvas.onpointerdown = (e) => { touched = true; pointers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; };
+      canvas.onpointerdown = (e) => { touched = true; pointers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; turned = facing(); };
       canvas.onpointermove = (e) => {
         const last = pointers.get(e.pointerId);
         if (!last) return;
         pointers.set(e.pointerId, [e.clientX, e.clientY]);
+        if (theirs && pointers.size === 1 && facing() !== turned) { turned = facing(); return; }
         if (pointers.size === 1) { spin = (e.clientX - last[0]) * 0.008; lift = (e.clientY - last[1]) * 0.008; return; }
         const [a, b] = [...pointers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (gap && now) nearer(gap / now);
@@ -269,6 +277,11 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       canvas.onpointerup = canvas.onpointercancel = (e) => { pointers.delete(e.pointerId); gap = 0; };
       // The wheel zooms only once the student has taken hold of the model; before that it scrolls the page.
       canvas.addEventListener("wheel", (e) => { if (!touched) return; e.preventDefault(); nearer(e.deltaY > 0 ? 1.08 : 0.93); }, { passive: false });
+      // A drawing that adds its own drag turns the model itself; ours then stands aside, or it would turn twice as far.
+      let theirs = false, turned = "";
+      const listen = canvas.addEventListener;
+      canvas.addEventListener = function (type, ...rest) { theirs = theirs || /^(pointer|mouse|touch)/.test(type); return listen.call(this, type, ...rest); };
+      const facing = () => root.rotation.toArray().slice(0, 3).join();
       canvas.onkeydown = (e) => {
         const move = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
         if (move) { e.preventDefault(); touched = true; spin += move[0]; lift += move[1]; }
@@ -318,7 +331,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 
   // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
   // and any other text field when the question points at "this code", "this passage" and the like. Never a field that gives the answer away.
-  const KNOWN = /^(order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
+  const KNOWN = /^(order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|graph|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
   const GIVES_AWAY = /answer|correct|solution|explain|explanation|rationale|feedback|reason|reveal|key$/i;
   const CODE_LIKE = /code|snippet|program|script|listing/i;
   const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
@@ -544,8 +557,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     if (typeof given === "string") given = { text: given };
     if (!given || typeof given !== "object") return null;
     const raw = tidy(given);
-    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: drawing(raw.draw), map: raw.map, words: raw.words };
-    base.live = !!(base.draw || base.map || base.words);
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
+    base.live = !!(base.draw || base.map || base.words || base.graph);
     const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
     base.q = unrepeat(base.q, code);
     const asks = !!(base.q || base.blocks.length || base.svg || base.live);
@@ -669,7 +682,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     if (data.seed != null) for (let i = 0; i < 8; i++) random();
     let rows = flat([data.items, data.questions, data.cards]).filter((x) => x != null);
     // A card written as one question, without the list around it.
-    if (!rows.length && (data.q || data.question || data.front || data.choices)) rows = [{ ...data, draw: null, map: null, words: null }];
+    if (!rows.length && (data.q || data.question || data.front || data.choices)) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
     return rows.map((raw, i) => {
       let item = null;
       try {
@@ -692,7 +705,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     const count = Math.ceil(item.pairs.length / 16), size = item.pairs.length / count;
     return Array.from({ length: count }, (_, n) => {
       const pairs = item.pairs.slice(Math.round(n * size), Math.round((n + 1) * size));
-      const rest = n ? { draw: null, map: null, words: null, live: false } : {};
+      const rest = n ? { draw: null, map: null, words: null, graph: null, live: false } : {};
       return { ...item, ...rest, q: item.q + " (" + (n + 1) + " of " + count + ")", pairs, mixed: mixed(pairs.map((p) => p[1]), random) };
     });
   };
@@ -830,12 +843,12 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     if (!subject || /[\s>+~]$/.test(subject)) subject += "*";
     return subject + ":where(" + area + "," + area + " *)" + (at < 0 ? "" : text.slice(at));
   };
-  const holdStyles = (root) => {
-    // The host's styles and apto's own were there first and stay as written.
-    const before = new Set(D.querySelectorAll("style")), from = new WeakMap(), done = new WeakSet();
-    let drawingIn = null, count = 0;
+  // Only a drawing's own <style> elements are rewritten: those inside its box, and those it adds to the page while it runs.
+  // The host's styles are never read or changed, whenever they arrive: touching them broke reopened chats.
+  const holdStyles = () => {
+    const done = new WeakSet();
+    let count = 0;
     const areaOf = (box) => {
-      if (!box) return "[data-ap-draw]";
       if (!box.dataset.apDraw) box.dataset.apDraw = String(++count);
       return '[data-ap-draw="' + box.dataset.apDraw + '"]';
     };
@@ -852,27 +865,28 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         } else if (rule.cssRules) rules(rule, area);
       }
     };
-    const hold = () => {
-      for (const style of D.querySelectorAll("style")) {
-        if (before.has(style) || !style.sheet) continue;
-        if (!from.has(style)) from.set(style, drawingIn);
-        const box = (root.contains(style) && style.closest(".draw,.pic")) || from.get(style);
-        try { rules(style.sheet, areaOf(box)); } catch (error) { style.sheet.disabled = true; }
+    const scope = (style, box) => {
+      if (!style.sheet) return;
+      try { rules(style.sheet, areaOf(box)); } catch (error) { style.sheet.disabled = true; }
+    };
+    const watch = (target, box, find) => {
+      const now = () => find().forEach((style) => scope(style, box));
+      if (W.MutationObserver) new W.MutationObserver(now).observe(target, { childList: true, subtree: true, characterData: true });
+      now();
+    };
+    const within = (box) => watch(box, box, () => box.querySelectorAll("style"));
+    const run = (box, draw) => {
+      areaOf(box);
+      within(box);
+      const before = new Set(D.querySelectorAll("style"));
+      try { draw(); } finally {
+        for (const style of D.querySelectorAll("style")) {
+          if (box.contains(style)) scope(style, box);
+          else if (!before.has(style)) watch(style, box, () => [style]);
+        }
       }
     };
-    if (W.MutationObserver) new W.MutationObserver(hold).observe(D.documentElement, { childList: true, subtree: true, characterData: true });
-    const Sheet = W.CSSStyleSheet && W.CSSStyleSheet.prototype;
-    if (Sheet) {
-      const insert = Sheet.insertRule;
-      Sheet.insertRule = function (...args) { const at = insert.apply(this, args); hold(); return at; };
-    }
-    // Styles added while a drawing runs belong to it; ones added later from outside its box may style any drawing.
-    return (box, run) => {
-      areaOf(box);
-      hold();
-      drawingIn = box;
-      try { run(); hold(); } finally { drawingIn = null; }
-    };
+    return { within, run };
   };
 
   const rootNow = () => {
@@ -889,7 +903,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     const root = rootNow();
     root.innerHTML = "";
     el(root, "style").textContent = CSS;
-    const styled = holdStyles(root);
+    const styled = holdStyles();
 
     // Header: the mark left, the light and dark switch right.
     const head = el(root, "div", "head");
@@ -1030,7 +1044,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
         get width() { return box.clientWidth || root.clientWidth; },
         onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
-        three: (options) => stage(box, options || {}),
+        // ChatGPT also reaches for api.camera and api.renderer, so what three() returns is on api too.
+        three: (options) => stage(box, options || {}).then((out) => { Object.assign(api, out); return out; }),
         // A canvas that stays sharp on dense screens; onResize(fn) draws now and again after a resize or theme change.
         canvas: (height) => {
           const canvas = el(box, "canvas", "own");
@@ -1070,7 +1085,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       c.style.margin = "0 auto";
     });
     const freeDraw = (fn, box) => {
-      styled(box, () => safe(fn, box, apiFor(box)));
+      styled.run(box, () => safe(fn, box, apiFor(box)));
       fit(box);
       setTimeout(() => fit(box), 100);
       sizeWatchers.push(() => fit(box));
@@ -1215,7 +1230,211 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     };
     if (data.map) safe(drawMap, data.map, el(top, "div", "part"));
 
+    // ---------- graphs, drawn from formulas so a curve is never placed by hand
+    // Lines differ by dash as well as colour, and carry their name.
+    const DASHES = [["acc", ""], ["ink", ""], ["mu", "8 5"], ["acc", "2 4"], ["ink", "12 4 2 4"]];
+    // A formula is a function, a number, or text such as "100 - x^2 + d" using slider ids and Math names.
+    const formula = (f, args) => {
+      if (typeof f === "function") return f;
+      if (typeof f === "number") return () => f;
+      const text = str(f).trim();
+      if (!text) return null;
+      try {
+        if (/=>|^function\b/.test(text)) return new Function("return (" + text + "\n)")();
+        // JavaScript refuses -x^2 as written; it means -(x^2).
+        const math = text.replace(/^\s*y\s*=/, "").replace(/\^/g, "**").replace(/(^|[(,*/+=-]\s*)-\s*([\w.]+|\([^()]*\))\s*\*\*\s*(\([^()]*\)|[\w.]+)/g, "$1-($2**$3)");
+        return new Function(...args, "with(Math){with({pi:PI,e:E,ln:log}){with(v){return (" + math + "\n)}}}");
+      } catch (error) { console.warn(error); return null; }
+    };
+    const valueOf = (fn, ...args) => {
+      try { const y = fn(...args); return y !== null && y !== "" && Number.isFinite(Number(y)) ? Number(y) : NaN; } catch (error) { return NaN; }
+    };
+    const short = (n) => String(Number(n.toPrecision(4)));
+    const ticks = (lo, hi, count) => {
+      const rough = (hi - lo) / count, size = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 2.5, 5, 10].map((m) => m * size).find((t) => t >= rough);
+      const out = [];
+      for (let t = Math.ceil(lo / step) * step; t <= hi + step / 1e6 && out.length < 20; t += step) out.push(Number(t.toFixed(10)));
+      return out;
+    };
+    const drawGraph = (spec, part) => {
+      const box = el(part, "div", "graph");
+      const xName = str(spec.x) || "x", yName = str(spec.y) || "y";
+      const sliders = list(spec.sliders).filter((c) => c && c.id != null).map((c) => {
+        const min = Number(c.min) || 0, max = Number(c.max) > min ? Number(c.max) : min + 10;
+        const value = Math.max(min, Math.min(max, Number.isFinite(Number(c.value)) ? Number(c.value) : min));
+        return { id: str(c.id), label: str(c.label) || str(c.id), unit: str(c.unit), min, max, value, step: Number(c.step) > 0 ? Number(c.step) : (max - min) / 100 };
+      });
+      const v = {};
+      sliders.forEach((c) => (v[c.id] = c.value));
+      const lines = list(spec.lines).map((l) => ({ label: str(l && l.label), f: formula(l && l.f !== undefined ? l.f : l, ["x", "v"]) })).filter((l) => l.f);
+      const range = list(spec.range).map(Number);
+      const [x0, x1] = range[1] > range[0] ? range : [0, 10];
+      let y0 = range[2], y1 = range[3];
+      if (!(y1 > y0)) {
+        // Worked out once, over the sliders' whole travel, so the axes hold still while they move.
+        const at = (pick) => Object.fromEntries(sliders.map((c, i) => [c.id, pick(c, i)]));
+        const sets = [at((c) => c.value), at((c) => c.min), at((c) => c.max), ...sliders.flatMap((s, j) => [at((c, i) => (i === j ? c.min : c.value)), at((c, i) => (i === j ? c.max : c.value))])];
+        const all = [];
+        for (const set of sets) for (const l of lines) for (let i = 0; i <= 100; i++) { const y = valueOf(l.f, x0 + ((x1 - x0) * i) / 100, set); if (!Number.isNaN(y)) all.push(y); }
+        all.sort((a, b) => a - b);
+        const q = (p) => all[Math.round(p * (all.length - 1))] || 0;
+        // A few huge values near a jump must not flatten everything else.
+        let lo = q(0), hi = q(1);
+        if (hi - lo > 4 * (q(0.95) - q(0.05))) { lo = q(0.05); hi = q(0.95); }
+        if (!(hi > lo)) { lo -= 1; hi += 1; }
+        if (lo > 0 && lo < (hi - lo) / 2) lo = 0;
+        const pad = (hi - lo) * 0.08;
+        y0 = lo === 0 ? 0 : lo - pad;
+        y1 = hi + pad;
+      }
+      const span = y1 - y0;
+      el(box, "p", "meta", fmt(yName));
+      const plot = el(box, "div", "plot");
+      el(box, "p", "meta xname", fmt(xName));
+      const legend = el(box, "div", "legend meta"), read = el(box, "div", "read");
+      const points = list(spec.points).map((p) => ({ label: str(p && p.label), at: p && (typeof p.at === "function" ? p.at : Array.isArray(p.at) ? () => p.at : formula(p.at, ["v"])) })).filter((p) => p.at);
+      const values = list(spec.values).map((r) => ({ label: str(r && r.label), f: r && formula(r.f, ["v"]) })).filter((r) => r.f);
+      const note = typeof spec.note === "function" ? spec.note : null;
+      const clip = "g" + Math.random().toString(36).slice(2);
+      const render = () => {
+        const width = plot.clientWidth;
+        if (!width) return;
+        const height = Math.round(Math.max(230, Math.min(360, width * 0.62)));
+        const yt = ticks(y0, y1, 5), xt = ticks(x0, x1, width < 460 ? 5 : 8);
+        const left = 10 + 7 * Math.max(...yt.map((t) => short(t).length), 2), right = 14, top = 10, bottom = 22;
+        const w = width - left - right, h = height - top - bottom;
+        const px = (x) => left + ((x - x0) / (x1 - x0)) * w;
+        const py = (y) => top + h - ((Math.max(y0 - span * 4, Math.min(y1 + span * 4, y)) - y0) / span) * h;
+        const xy = (x, y) => px(x).toFixed(1) + " " + py(y).toFixed(1);
+        const seen = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+        const n = Math.max(200, Math.round(w));
+        // Runs of points; a run ends where the formula has no value or jumps.
+        const trace = (f, from, to) => {
+          const runs = [[]];
+          let last = null;
+          for (let i = 0; i <= n; i++) {
+            const x = from + ((to - from) * i) / n, y = valueOf(f, x, v);
+            if (Number.isNaN(y)) { runs.push([]); last = null; continue; }
+            if (last && Math.abs(y - last[1]) > span / 4) {
+              let [a, ya, b, yb] = [last[0], last[1], x, y];
+              for (let k = 0; k < 20; k++) {
+                const m = (a + b) / 2, ym = valueOf(f, m, v);
+                if (Number.isNaN(ym)) { yb = Infinity; break; }
+                if (Math.abs(ym - ya) > Math.abs(yb - ym)) { b = m; yb = ym; } else { a = m; ya = ym; }
+              }
+              if (Math.abs(yb - ya) > span / 4) runs.push([]);
+            }
+            runs[runs.length - 1].push((last = [x, y]));
+          }
+          return runs.filter((r) => r.length > 1);
+        };
+        const path = (run) => "M" + run.map((p) => xy(p[0], p[1])).join("L");
+        const traces = lines.map((l) => trace(l.f, x0, x1));
+        const stroke = (i, width_) => 'style="fill:none;stroke:var(--ap-' + DASHES[i % DASHES.length][0] + ');stroke-width:' + width_ + '" stroke-dasharray="' + DASHES[i % DASHES.length][1] + '"';
+        const word = (x, y, anchor, t) => '<text x="' + x + '" y="' + y + '" text-anchor="' + anchor + '" style="fill:var(--ap-mu);font-size:11px">' + short(t) + "</text>";
+        let grid = "";
+        for (const t of yt) grid += '<path d="M' + left + " " + py(t) + "h" + w + '" style="stroke:var(--ap-line)"/>' + word(left - 6, py(t) + 4, "end", t);
+        for (const t of xt) grid += '<path d="M' + px(t) + " " + top + "v" + h + '" style="stroke:var(--ap-line);opacity:.5"/>' + word(px(t), height - 6, "middle", t);
+        let shade = "";
+        const area = spec.area;
+        if (area && lines.length) {
+          const i = Math.max(0, lines.findIndex((l) => l.label === str(area.under)));
+          const end = (side, or) => { const f = formula(side, ["v"]), got = f ? valueOf(f, v) : NaN; return Number.isNaN(got) ? or : Math.max(x0, Math.min(x1, got)); };
+          const a = end(area.from, x0), b = end(area.to, x1), base = Math.max(y0, Math.min(y1, 0));
+          for (const run of trace(lines[i].f, Math.min(a, b), Math.max(a, b))) shade += '<path d="' + path(run) + "L" + xy(run[run.length - 1][0], base) + "L" + xy(run[0][0], base) + 'Z" style="fill:var(--ap-acc);opacity:.18"/>';
+        }
+        const curves = traces.map((runs, i) => '<path class="ln" d="' + runs.map(path).join("") + '" ' + stroke(i, 2.25) + "/>").join("");
+        const dots = [], says = [];
+        const pair = list(spec.cross).map((name) => lines.find((l) => l.label === str(name))).filter(Boolean);
+        if (spec.cross && pair.length === 2) {
+          const gap = (x) => valueOf(pair[0].f, x, v) - valueOf(pair[1].f, x, v);
+          const found = [];
+          let a = x0, da = gap(x0);
+          for (let i = 1; i <= n && found.length < 3; i++) {
+            const b = x0 + ((x1 - x0) * i) / n, db = gap(b);
+            if ((da < 0 && db >= 0) || (da > 0 && db <= 0)) {
+              let lo = a, hi = b;
+              for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (gap(m) * da > 0) lo = m; else hi = m; }
+              const x = hi, y = valueOf(pair[0].f, x, v);
+              if (Math.abs(gap(x)) < span / 50 && seen(x, y)) found.push([x, y]);
+            }
+            a = b;
+            da = db;
+          }
+          for (const [x, y] of found) { dots.push({ x, y }); says.push(fmt(pair[0].label) + " meets " + fmt(pair[1].label) + " at " + fmt(xName) + " " + short(Math.abs(x) < (x1 - x0) / 1e6 ? 0 : x) + ", " + fmt(yName) + " " + short(Math.abs(y) < span / 1e6 ? 0 : y)); }
+          if (!found.length) says.push(fmt(pair[0].label) + " and " + fmt(pair[1].label) + " do not meet in this range");
+        }
+        for (const p of points) {
+          let at = null;
+          try { at = p.at(v); } catch (error) { /* left out below */ }
+          const x = Number(at && at[0]), y = Number(at && at[1]);
+          if (seen(x, y)) dots.push({ x, y, label: p.label });
+          else if (p.label) says.push(fmt(p.label) + ": outside the graph");
+        }
+        plot.innerHTML = '<svg width="' + width + '" height="' + height + '" role="img" aria-label="' + esc(yName + " against " + xName + ": " + lines.map((l) => l.label).join(", ")) + '">' +
+          '<clipPath id="' + clip + '"><rect x="' + left + '" y="' + top + '" width="' + w + '" height="' + h + '"/></clipPath>' + grid +
+          '<path d="M' + left + " " + top + "v" + h + "h" + w + '" style="fill:none;stroke:var(--ap-mu)"/><g clip-path="url(#' + clip + ')">' + shade + curves + "</g>" +
+          dots.map((d) => '<circle cx="' + px(d.x) + '" cy="' + py(d.y) + '" r="4.5" style="fill:var(--ap-ink);stroke:var(--ap-bg);stroke-width:2"/>').join("") + "</svg>";
+        // Names go on their line where nothing else is; one with no free place is listed under the graph.
+        const taken = dots.map((d) => [px(d.x) - 6, py(d.y) - 6, px(d.x) + 6, py(d.y) + 6]);
+        const drawn_ = traces.map((runs) => runs.flat().filter((p) => seen(p[0], p[1])).map((p) => [px(p[0]), py(p[1])]));
+        const place = (text, spots, own) => {
+          const tag = el(plot, "span", "gl", fmt(text)), tw = tag.offsetWidth, th = tag.offsetHeight;
+          // A spot is a point and a side: the name sits clear above or below it. First clear of every line, then over its own line only, so a name never sits on another line unless nothing else is free.
+          for (const clear of [2, 1, 0]) for (const [cx, at, side] of spots) {
+            const cy = at + side * (th / 2 + 5);
+            const l = Math.max(left + 1, Math.min(width - tw - 1, cx - tw / 2)), t = Math.max(0, Math.min(height - bottom - th, cy - th / 2));
+            const hits = (o) => l < o[2] && o[0] < l + tw && t < o[3] && o[1] < t + th;
+            if (taken.some(hits) || (drawn_.some((pts, i) => clear > (i === own ? 1 : 0) && pts.some(([x, y]) => hits([x - 2, y - 2, x + 2, y + 2]))))) continue;
+            tag.style.left = l + "px";
+            tag.style.top = t + "px";
+            taken.push([l, t, l + tw, t + th]);
+            return true;
+          }
+          tag.remove();
+          return false;
+        };
+        legend.innerHTML = "";
+        const listed = (i, text) => el(legend, "p", "", '<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" ' + stroke(i, 2.25) + "/></svg> " + fmt(text));
+        for (const d of dots) if (d.label && !place(d.label, [[px(d.x), py(d.y), -1], [px(d.x), py(d.y), 1], [px(d.x) + 70, py(d.y), 0], [px(d.x) - 70, py(d.y), 0], [px(d.x) + 60, py(d.y), 1]])) says.push(fmt(d.label) + " at " + short(d.x) + ", " + short(d.y));
+        lines.forEach((l, i) => {
+          const pts = drawn_[i];
+          if (!l.label) return;
+          const spots = [0.96, 0.84, 0.7, 0.56, 0.42, 0.28, 0.14, 0.03].flatMap((f) => { const p = pts[Math.round(f * (pts.length - 1))]; return p ? [[p[0], p[1], -1], [p[0], p[1], 1]] : []; });
+          if (!place(l.label, spots, i)) listed(i, pts.length ? l.label : l.label + ": outside the graph");
+        });
+        for (const r of values) { const y = valueOf(r.f, v); says.push(fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
+        if (note) safe(() => { const t = str(note(v)); if (t) says.push(fmt(t)); });
+        read.innerHTML = says.map((t) => "<p>" + t + "</p>").join("");
+      };
+      if (!lines.length || !lines.some((l) => { for (let i = 0; i <= 50; i++) if (!Number.isNaN(valueOf(l.f, x0 + ((x1 - x0) * i) / 50, v))) return true; return false; })) {
+        box.innerHTML = "";
+        el(box, "p", "note", "This graph could not be drawn.");
+        return;
+      }
+      const inputs = sliders.map((c) => {
+        const row = el(box, "div", "ctl", "<span>" + fmt(c.label) + "</span><b></b>");
+        const input = el(box, "input");
+        input.type = "range";
+        input.min = c.min;
+        input.max = c.max;
+        input.step = c.step;
+        input.value = c.value;
+        input.setAttribute("aria-label", c.label);
+        const show_ = () => (row.lastChild.textContent = short(v[c.id]) + (c.unit ? " " + c.unit : ""));
+        input.oninput = () => { v[c.id] = Number(input.value); show_(); render(); };
+        show_();
+        return () => { input.value = c.value; v[c.id] = c.value; show_(); };
+      });
+      if (inputs.length) button(box, "Reset", "", () => { inputs.forEach((reset) => reset()); render(); });
+      sizeWatchers.push(render);
+      render();
+    };
+
+    if (data.graph) safe(drawGraph, data.graph, el(top, "div", "part"));
+
     // ---------- crossword
+    if (data.unread) el(top, "p", "meta", data.unread + (data.unread > 1 ? " items" : " item") + " could not be read.");
     const items = prepare(data);
     // A words item is a question of its own, though its words are scored one by one.
     const asked = items.filter((item) => item.kind !== "look" || item.words);
@@ -1312,9 +1531,14 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       if (item.part) { slot.appendChild(item.part); return; }
       item.part = el(slot, "div", "part");
       const picture = item.svg && safeSvg(item.svg);
-      if (picture) el(item.part, "div", "pic").appendChild(picture);
+      if (picture) {
+        const pic = el(item.part, "div", "pic");
+        pic.appendChild(picture);
+        styled.within(pic);
+      }
       if (item.draw) freeDraw(item.draw, el(item.part, "div", "draw"));
       if (item.map) safe(drawMap, item.map, el(item.part, "div"));
+      if (item.graph) safe(drawGraph, item.graph, el(item.part, "div"));
       if (item.words) safe(drawWords, { words: item.words, topic: data.topic, items: data.items }, el(item.part, "div"), true);
     };
     const show = (moved) => {
@@ -1603,19 +1827,146 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
   render.typedRight = typedRight;
   render.prepare = prepare;
 
+  // ---------- the data, written as text in <script type="text/apto">, so one typo does not stop the whole card
+  const CLOSER = { "(": ")", "[": "]", "{": "}" };
+  // The code characters of JavaScript source: strings, template text and regexes count as one piece, comments are skipped.
+  const pieces = (text, cutStrings) => {
+    const out = [], templates = [];
+    let depth = 0, last = "";
+    const quoted = (from, q) => {
+      let i = from + 1;
+      for (; i < text.length; i++) {
+        if (text[i] === "\\") i++;
+        else if (text[i] === q) return i + 1;
+        else if (q === "`" && text[i] === "$" && text[i + 1] === "{") return -(i + 2);
+        else if (cutStrings && q !== "`" && text[i] === "\n") return i;
+      }
+      return i;
+    };
+    for (let i = 0; i < text.length;) {
+      const c = text[i], next = text[i + 1];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === "/" && (next === "/" || next === "*")) {
+        const end = text.indexOf(next === "/" ? "\n" : "*/", i + 2);
+        i = end < 0 ? text.length : end + (next === "/" ? 0 : 2);
+        continue;
+      }
+      let end = i + 1, kind = "other";
+      const resumes = c === "}" && templates.length && templates[templates.length - 1] === depth;
+      if (c === '"' || c === "'" || c === "`" || resumes) {
+        if (resumes) templates.pop();
+        kind = "str";
+        end = quoted(i, resumes ? "`" : c);
+        if (end < 0) { templates.push(depth); end = -end; }
+      } else if (c === "/" && (!last || /[(,=:[!&|?{};+\-*%<>~^]/.test(last) || /\breturn\s*$/.test(text.slice(Math.max(0, i - 8), i)))) {
+        let j = i + 1, set = false;
+        for (; j < text.length && text[j] !== "\n"; j++) {
+          if (text[j] === "\\") j++;
+          else if (text[j] === "[") set = true;
+          else if (text[j] === "]") set = false;
+          else if (text[j] === "/" && !set) break;
+        }
+        if (text[j] === "/") { kind = "str"; end = j + 1; }
+      } else if (CLOSER[c]) { kind = "open"; depth++; }
+      else if (c === ")" || c === "]" || c === "}") { kind = "close"; depth--; }
+      out.push({ kind, c, i, end });
+      last = kind === "str" ? '"' : c;
+      i = end;
+    }
+    return out;
+  };
+  const evaluate = (text) => {
+    try {
+      const data = new Function("return (" + text + "\n)")();
+      return data && typeof data === "object" ? data : null;
+    } catch (error) { return null; }
+  };
+  // Slips that leave no doubt about what was meant: the closing marks at the very end, a comma between two items, a line break in quotes.
+  const repaired = (text) => {
+    const from = text.indexOf("{");
+    if (from < 0) return "";
+    const body = text.slice(from), all = pieces(body);
+    let end = all.length;
+    while (end && all[end - 1].kind !== "str" && /^[)\]};,]$/.test(all[end - 1].c)) end--;
+    const open = [], edits = [];
+    for (let k = 0; k < end; k++) {
+      const x = all[k], next = all[k + 1];
+      if (x.kind === "open") open.push(CLOSER[x.c]);
+      else if (x.kind === "close") { if (open.pop() !== x.c) return ""; }
+      else if (x.kind === "str" && (x.c === '"' || x.c === "'")) edits.push([x.i, x.end, body.slice(x.i, x.end).replace(/\r?\n/g, "\\n")]);
+      if (x.c === "}" && next && next.c === "{" && open[open.length - 1] === "]") edits.push([x.end, x.end, ","]);
+    }
+    // More than two closing marks missing means the list was cut off, not mistyped.
+    if (!end || open.length - all.slice(end).filter((x) => x.kind === "close").length > 2) return "";
+    let out = body.slice(0, all[end - 1].end);
+    for (const [a, b, put] of edits.reverse()) out = out.slice(0, a) + put + out.slice(b);
+    return out + open.reverse().join("");
+  };
+  // Every item that reads on its own is kept; the rest is counted, never guessed.
+  const salvage = (text) => {
+    const starts = /\{\s*["']?(q|question|prompt|front|type|words|pairs|order|map|graph|draw)["']?\s*:/g;
+    const items = [];
+    let unread = 0, first = -1, found;
+    while ((found = starts.exec(text))) {
+      const from = found.index, part = text.slice(from);
+      let depth = 0, end = 0;
+      for (const x of pieces(part, true)) {
+        if (x.kind === "open") depth++;
+        else if (x.kind === "close" && !--depth) { end = x.end; break; }
+      }
+      const item = end ? evaluate(part.slice(0, end)) : null;
+      // The card's own opening brace is not an item.
+      if (item && (item.items || item.questions || item.cards)) continue;
+      if (first < 0 && from > text.indexOf("{")) first = from;
+      if (item) { items.push(item); starts.lastIndex = from + end; }
+      else if (from > text.indexOf("{")) unread++;
+    }
+    const head = first < 0 ? "" : text.slice(0, first), data = { items, unread };
+    for (const name of ["activity", "topic"]) {
+      const written = new RegExp("\\b" + name + "[\"']?\\s*:\\s*(\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')").exec(head);
+      if (written) data[name] = evaluate("[" + written[1] + "]")[0];
+    }
+    return data;
+  };
+  const written = () => {
+    const node = D.querySelector('script[type="text/apto"]');
+    return node ? node.textContent.trim() : "";
+  };
+  const say = (text) => {
+    if (drawn) return;
+    const root = rootNow();
+    root.innerHTML = "";
+    el(root, "style").textContent = CSS;
+    el(root, "p", "note none-read", text);
+  };
+
   // The data may be set already, or a little later.
   const start = () => {
     if (W.aptoCard) { render(W.aptoCard); return; }
     const began = Date.now();
-    waiting = setInterval(() => {
-      if (W.aptoCard) render(W.aptoCard);
-      else if (Date.now() - began >= 10000) {
+    let text = "", since = began;
+    const look = () => {
+      if (drawn) return clearInterval(waiting);
+      if (W.aptoCard) return render(W.aptoCard);
+      const now = written(), late = Date.now() - began >= 10000;
+      if (now !== text) {
+        text = now;
+        since = Date.now();
+        const data = now && evaluate(now);
+        if (data) render(data);
+      } else if (text && (late || (D.readyState === "complete" && Date.now() - since >= 1200))) {
+        // Mended only once the text has stopped arriving, so a half written list is never shown as whole.
         clearInterval(waiting);
-        if (drawn) return;
-        const root = rootNow();
-        root.textContent = "The questions for this card did not arrive. Ask for it again.";
+        const fixed = repaired(text), data = (fixed && evaluate(fixed)) || salvage(text);
+        if (data.items && !data.items.length && data.unread !== undefined) say("The questions in this card could not be read. Ask for it again.");
+        else render(data);
+      } else if (late && !text) {
+        clearInterval(waiting);
+        say("The questions for this card did not arrive. Ask for it again.");
       }
-    }, 60);
+    };
+    waiting = setInterval(look, 60);
+    look();
   };
   if (D.body) start();
   else D.addEventListener("DOMContentLoaded", start);
