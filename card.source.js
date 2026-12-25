@@ -152,6 +152,9 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 & th{background:var(--ap-card);font-weight:600}
 & .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}
 & .l3{position:absolute;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}
+& .l3.col{transform:none;white-space:normal;width:max-content;text-align:center;border-radius:11px;transition:left .25s,top .25s,opacity .2s}
+& .l3.far,& .leads .far{opacity:.4}
+& .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:var(--ap-line);stroke:var(--ap-line)}
 & .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}
 @keyframes ap-in{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}
@@ -188,11 +191,15 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       key.position.set(1, 1.5, 2);
       camera.add(key);
       const labels = [];
+      let wide_ = 0;
       let distance = 8, zoom = 1, yaw = 0.5, pitch = 0.3, spin = 0, lift = 0, touched = false, seen = true, running = 0;
       const resize = () => {
         const width = wrap.clientWidth;
         if (!width) return;
-        const height = Math.min(420, Number(options.height)) || Math.round(Math.max(240, Math.min(420, width * 0.6)));
+        wide_ = width;
+        // Many names stand in two columns, so the stage is at least as tall as the longer one.
+        const height = Math.max(crowded() ? Math.ceil(labels.length / 2) * 40 + 8 : 0, Math.min(420, Number(options.height)) || Math.round(Math.max(240, Math.min(420, width * 0.6))));
+        laid = null;
         renderer.setPixelRatio(Math.min(W.devicePixelRatio || 1, 2));
         renderer.setSize(width, height, false);
         canvas.style.height = height + "px";
@@ -200,7 +207,9 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         camera.updateProjectionMatrix();
       };
       // Centres what is in root and backs the camera off until all of it fits.
+      let framed = false;
       const frame = () => {
+        framed = true;
         resize();
         turn.rotation.set(0, 0, 0);
         root.position.set(0, 0, 0);
@@ -219,7 +228,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         root.position.copy(mid).negate();
         const tall = (bounds.max.y - bounds.min.y) / 2, tan = Math.tan((camera.fov * Math.PI) / 360);
         // The view looks down a little, so width shows as some height too.
-        distance = (Math.max(wide / (tan * camera.aspect), Math.max(tall + wide * 0.3, wide * 0.45) / tan) + wide * 0.3) * 1.06 || 8;
+        const clear = crowded() ? Math.max(0.55, 1 - (1.6 * columnWidth()) / wrap.clientWidth) : 1;
+        distance = (Math.max(wide / (tan * camera.aspect * clear), Math.max(tall + wide * 0.3, wide * 0.45) / tan) + wide * 0.3) * 1.06 || 8;
         camera.near = distance / 100;
         camera.far = distance * 20;
         camera.updateProjectionMatrix();
@@ -235,12 +245,48 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         labels.push(entry);
         return entry;
       };
+      // Up to three names sit on their parts. More than that pile up, so they stand in a column at each side with a thin line
+      // to the part. They stay put while the model turns; only the lines follow. Once a turn by hand settles they are placed again.
+      const crowded = () => labels.length > 3;
+      const columnWidth = () => Math.round(Math.max(84, Math.min(150, wrap.clientWidth * 0.3)));
+      let laid = null, leads = null, last = [], still = 0;
+      const lay = (width, height, at) => {
+        if (!leads) {
+          leads = wrap.appendChild(D.createElementNS("http://www.w3.org/2000/svg", "svg"));
+          leads.setAttribute("class", "leads");
+        }
+        leads.setAttribute("width", width);
+        leads.setAttribute("height", height);
+        for (const l of labels) {
+          if (!l.lead) {
+            l.lead = leads.appendChild(D.createElementNS("http://www.w3.org/2000/svg", "g"));
+            l.lead.innerHTML = '<line/><circle r="2.5"/>';
+          }
+          l.element.classList.add("col");
+          l.element.style.maxWidth = columnWidth() + "px";
+        }
+        const order = labels.map((l, i) => i).sort((a, b) => at[a][0] - at[b][0]), half = Math.ceil(order.length / 2);
+        [order.slice(0, half), order.slice(half)].forEach((side, right) => {
+          side.sort((a, b) => at[a][1] - at[b][1]);
+          const sizes = side.map((i) => [labels[i].element.offsetWidth, labels[i].element.offsetHeight]);
+          const tops = side.map((i, k) => Math.max(4, at[i][1] - sizes[k][1] / 2));
+          for (let k = 1; k < tops.length; k++) tops[k] = Math.max(tops[k], tops[k - 1] + sizes[k - 1][1] + 3);
+          for (let k = tops.length - 1, floor = height - 4; k >= 0; floor = tops[k] - 3, k--) tops[k] = Math.min(tops[k], floor - sizes[k][1]);
+          side.forEach((i, k) => {
+            const x = right ? width - sizes[k][0] - 4 : 4;
+            labels[i].spot = [right ? x : x + sizes[k][0], tops[k] + sizes[k][1] / 2];
+            labels[i].element.style.left = x + "px";
+            labels[i].element.style.top = tops[k] + "px";
+          });
+        });
+      };
       const world = new THREE.Vector3();
       const draw = () => {
         if (!canvas.isConnected) return dispose();
         running = requestAnimationFrame(draw);
         if (!seen) return;
-        if (!touched && !stillness()) yaw += 0.003;
+        // A model with many names waits for the student instead of turning by itself.
+        if (!touched && !crowded() && !stillness()) yaw += 0.003;
         yaw += spin;
         pitch = Math.max(-1.4, Math.min(1.4, pitch + lift));
         spin *= 0.9;
@@ -249,15 +295,46 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         camera.position.set(0, 0, distance * zoom);
         renderer.render(scene, camera);
         const width = wrap.clientWidth, height = canvas.clientHeight;
+        const at = [], depth = [];
         for (const l of labels) {
           if (l.object) l.object.getWorldPosition(world);
           else root.localToWorld(world.copy(l.position));
+          // The model is centred, so a part with negative depth is on the far side.
+          depth.push(world.z / distance);
           world.project(camera);
-          const half = l.element.offsetWidth / 2;
           l.element.hidden = world.z > 1;
-          l.element.style.left = Math.max(half, Math.min(width - half, ((world.x + 1) / 2) * width)) + "px";
-          l.element.style.top = Math.max(10, Math.min(height - 10, ((1 - world.y) / 2) * height)) + "px";
+          at.push([Math.max(0, Math.min(width, ((world.x + 1) / 2) * width)), Math.max(0, Math.min(height, ((1 - world.y) / 2) * height))]);
         }
+        if (!crowded()) {
+          labels.forEach((l, i) => {
+            const half = l.element.offsetWidth / 2;
+            l.element.style.left = Math.max(half, Math.min(width - half, at[i][0])) + "px";
+            l.element.style.top = Math.max(10, Math.min(height - 10, at[i][1])) + "px";
+          });
+          return;
+        }
+        const view = [yaw, pitch, zoom * 3, ...root.rotation.toArray().slice(0, 3)];
+        still = view.every((n, i) => Math.abs(n - last[i]) < 0.002) ? still + 1 : 0;
+        last = view;
+        if (!laid || laid.count !== labels.length || (still === 20 && !pointers.size && view.some((n, i) => Math.abs(n - laid.view[i]) > 0.2))) {
+          // The first placing waits for the frame that centres the model.
+          if (!framed) return;
+          lay(width, height, at);
+          laid = { count: labels.length, view };
+        }
+        labels.forEach((l, i) => {
+          const far = depth[i] < (l.far ? -0.01 : -0.03), [line, dot] = l.lead.children;
+          l.far = far;
+          l.element.classList.toggle("far", far);
+          l.lead.setAttribute("class", far ? "far" : "");
+          l.lead.style.display = l.element.hidden ? "none" : "";
+          line.setAttribute("x1", l.spot[0]);
+          line.setAttribute("y1", l.spot[1]);
+          line.setAttribute("x2", at[i][0]);
+          line.setAttribute("y2", at[i][1]);
+          dot.setAttribute("cx", at[i][0]);
+          dot.setAttribute("cy", at[i][1]);
+        });
       };
       // Drag turns, pinch and wheel zoom. touch-action leaves an up and down swipe to the page.
       const pointers = new Map();
@@ -286,7 +363,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         const move = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
         if (move) { e.preventDefault(); touched = true; spin += move[0]; lift += move[1]; }
       };
-      const sizes = W.ResizeObserver && new ResizeObserver(() => resize());
+      // Only a new width matters here; answering our own change of height would loop.
+      const sizes = W.ResizeObserver && new ResizeObserver(() => { if (wrap.clientWidth !== wide_) resize(); });
       if (sizes) sizes.observe(wrap);
       const sight = W.IntersectionObserver && new IntersectionObserver((list_) => { seen = list_[list_.length - 1].isIntersecting; });
       if (sight) sight.observe(canvas);
@@ -309,7 +387,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
   };
 
   // ---------------------------------------------------------------- strings
-  const str = (s) => (s == null ? "" : typeof s === "object" ? "" : String(s));
+  // An object is never printed as "[object Object]": its text, label or value, else nothing.
+  const str = (s) => (s == null ? "" : typeof s !== "object" ? String(s) : String([s.text, s.label, s.value].find((x) => x != null && typeof x !== "object") ?? ""));
   const esc = (s) => str(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   // ^ and _ become superscript and subscript only after a letter, a digit or a closing bracket; a snake_case word stays as typed.
   // Bold and italic only when the stars clearly pair around words, so 2*3*4 and x**2 stay as typed.
@@ -480,6 +559,112 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     return mine ? sameEquation(mine, want, q) : null;
   };
 
+  // ---------------------------------------------------------------- algebra, judged by its value
+  // A small reader of its own, never new Function: what a student types is only ever read as numbers, letters and these signs.
+  const CALLS = { sqrt: Math.sqrt, ln: Math.log, log: Math.log10, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp };
+  const SHAPE = /simplif|factor|expand|simplest|lowest|\bforms?\b|scientific|exact|decimal|round|significant|sig\.? ?fig|in terms of|rationali[sz]e|complete the square|rewrite/i;
+  const algebra = (source) => {
+    const s = source.replace(/\*\*/g, "^").replace(/[−–—‐‑]/g, "-").replace(/[·⋅×∙]/g, "*").replace(/π/g, " pi ").replace(/[{]/g, "(").replace(/[}]/g, ")")
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^(" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + ")");
+    // H2 and 9.8 m are a formula and a measurement, not algebra.
+    if (/[A-Za-z]\d|\d\s*(mm|cm|km|nm|kg|mg|mL|ml|ms|Hz|Pa|kJ|mol)(?![A-Za-z])|\d\s+[msgLNJWVAK](?![A-Za-z(^])/.test(s)) return null;
+    const words = s.match(/\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|\S/g) || [], tokens = [], vars = new Set();
+    for (const w of words) {
+      if (!/^[A-Za-z]/.test(w)) { tokens.push(w); continue; }
+      // "xcos" is x then cos; three or more loose letters, or two with a capital, are a word or a formula.
+      let loose = "";
+      for (const part of w.match(/sqrt|sin|cos|tan|exp|log|ln|pi|[A-Za-z]/g)) {
+        if (part.length === 1 && part !== "e") loose += part;
+        else loose = "";
+        if (loose.length > 2 || (loose.length === 2 && loose !== loose.toLowerCase())) return null;
+        tokens.push(part);
+      }
+    }
+    let at = 0, bars = 0, ok = true;
+    const next = () => tokens[at];
+    const take = (t) => (next() === t ? (at++, true) : false);
+    const need = (t) => { if (!take(t)) ok = false; };
+    const starts = (t) => t !== undefined && (/^[A-Za-z(√]/.test(t) || (t === "|" && !bars));
+    const sum = () => {
+      let a = term();
+      for (let op; ok && (op = next()) && (op === "+" || op === "-"); ) { at++; const x = a, y = term(); a = op === "+" ? (v) => x(v) + y(v) : (v) => x(v) - y(v); }
+      return a;
+    };
+    const term = () => {
+      let a = unary();
+      for (; ok; ) {
+        const op = next() === "*" || next() === "/" ? tokens[at++] : starts(next()) ? "*" : null;
+        if (!op) break;
+        const x = a, y = unary();
+        a = op === "*" ? (v) => x(v) * y(v) : (v) => x(v) / y(v);
+      }
+      return a;
+    };
+    const unary = () => {
+      if (take("+")) return unary();
+      if (!take("-")) return power();
+      const a = unary();
+      return (v) => -a(v);
+    };
+    const power = () => {
+      const a = atom();
+      if (!take("^")) return a;
+      const b = unary();
+      return (v) => a(v) ** b(v);
+    };
+    const atom = () => {
+      const t = tokens[at++];
+      if (t === undefined) { ok = false; return () => NaN; }
+      if (/^[\d.]/.test(t)) { const n = Number(t); if (Number.isNaN(n)) ok = false; return () => n; }
+      if (t === "(") { const a = sum(); need(")"); return a; }
+      if (t === "|") { bars++; const a = sum(); need("|"); bars--; return (v) => Math.abs(a(v)); }
+      if (t === "√") { const a = atom(); return (v) => Math.sqrt(a(v)); }
+      if (CALLS.hasOwnProperty(t)) {
+        const call = CALLS[t];
+        // sin^2(x) is (sin x) squared.
+        const raised = take("^") ? atom() : null;
+        let a;
+        if (next() === "(" || next() === "|" || t === "sqrt") a = atom();
+        else for (a = power(); ok && starts(next()) && next() !== "(" && !CALLS.hasOwnProperty(next()); ) { const x = a, y = power(); a = (v) => x(v) * y(v); }
+        return raised ? (v) => call(a(v)) ** raised(v) : (v) => call(a(v));
+      }
+      if (t === "pi") return () => Math.PI;
+      if (t === "e") return () => Math.E;
+      if (!/^[A-Za-z]$/.test(t)) { ok = false; return () => NaN; }
+      // The constant of integration may be typed small.
+      const name = t === "C" ? "c" : t;
+      vars.add(name);
+      return (v) => v[name];
+    };
+    const f = sum();
+    return ok && at === tokens.length ? { f, vars: [...vars].sort().join(), signs: /[\d^*/+|()√-]|sqrt|sin|cos|tan|exp|log|ln/.test(s) } : null;
+  };
+  // "f'(x) =", "y =", "dy/dx =" only say which thing follows.
+  const VALUE_NAME = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|y\s*['’′]*|[fgh]\s*['’′]*\s*\(\s*[a-z]\s*\))\s*=(?!=)/;
+  const sameValue = (typed, accept, item) => {
+    const q = str(item.q);
+    if (str(item.unit) || SHAPE.test(q + " " + str(item.form))) return false;
+    // Typing back what the question shows is not solving it.
+    const squeeze = (t) => t.replace(/\s+/g, "").toLowerCase();
+    if (squeeze(typed).length > 2 && squeeze(q).includes(squeeze(typed))) return false;
+    const a = algebra(accept.replace(VALUE_NAME, "")), b = a && algebra(typed.replace(VALUE_NAME, ""));
+    // Without a letter it is a number, and typing the sum for it is not an answer.
+    if (!b || !a.vars || a.vars !== b.vars || !a.signs) return false;
+    const names = a.vars.split(",");
+    let checked = 0;
+    for (let i = 1; i <= 60; i++) {
+      const v = {};
+      names.forEach((name, j) => (v[name] = ((((i * [0.6180339887, 0.4142135624, 0.7320508076, 0.2360679775][j % 4]) % 1) * 2 - 1) * [1, 3, 10, 40][(i + j) % 4])));
+      const x = a.f(v), y = b.f(v);
+      // Where only one of the two has a value they are not the same; where neither has, or a number overflows, the point says nothing.
+      if (Number.isNaN(x) !== Number.isNaN(y)) return false;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (Math.abs(x - y) > 1e-9 * Math.max(Math.abs(x), Math.abs(y)) + 1e-12) return false;
+      checked++;
+    }
+    return checked >= 8;
+  };
+
   // What to type, when ChatGPT did not say: made from the shape of the answer, never from its value.
   const formOf = (item) => {
     const answer = str(item.accept[0]), squeeze = (s) => str(s).replace(/\s+/g, "").toLowerCase();
@@ -499,7 +684,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       if (chem != null) return chem;
       const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
       const n = number(mine), m = number(want);
-      return mine !== "" && (n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want);
+      return mine !== "" && ((n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want) || sameValue(str(typed), str(a), item));
     });
   };
 
@@ -557,7 +742,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     if (typeof given === "string") given = { text: given };
     if (!given || typeof given !== "object") return null;
     const raw = tidy(given);
-    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
     base.live = !!(base.draw || base.map || base.words || base.graph);
     const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
     base.q = unrepeat(base.q, code);
@@ -889,6 +1074,16 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     return { within, run };
   };
 
+  // A drawing's own code can print an object too; that text is taken out of its box. Code samples stay as written.
+  const hideObjects = (box) => {
+    const now = () => {
+      const walk = D.createTreeWalker(box, 4);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.nodeValue.includes("[object Object]") && !node.parentElement.closest("code,pre,textarea,style,script")) node.nodeValue = node.nodeValue.split("[object Object]").join("");
+    };
+    if (W.MutationObserver) new W.MutationObserver(now).observe(box, { childList: true, subtree: true, characterData: true });
+    now();
+  };
+
   const rootNow = () => {
     const root = D.getElementById("apto-card") || D.body.appendChild(D.createElement("div"));
     root.id = "apto-card";
@@ -1036,6 +1231,25 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     };
 
     // ---------- free drawing
+    // A canvas does not read var(--ap-...) or currentColor, so this one looks the colour up as it is set.
+    const themed = (canvas, ctx) => {
+      const colour = (value) => (typeof value !== "string" ? value : value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)|currentcolor/gi, (all, name, or) => {
+        const style = W.getComputedStyle(canvas);
+        return (name ? style.getPropertyValue(name).trim() || PALETTE[dark ? "dark" : "light"][name.replace("--ap-", "")] || or : style.color) || all;
+      }));
+      for (const key of ["fillStyle", "strokeStyle", "shadowColor"]) {
+        const own = Object.getOwnPropertyDescriptor(W.CanvasRenderingContext2D.prototype, key);
+        Object.defineProperty(ctx, key, { configurable: true, get: () => own.get.call(ctx), set: (value) => own.set.call(ctx, colour(value)) });
+      }
+      for (const make of ["createLinearGradient", "createRadialGradient", "createConicGradient"]) {
+        const create = ctx[make];
+        if (create) ctx[make] = (...args) => {
+          const gradient = create.apply(ctx, args), stop = gradient.addColorStop;
+          gradient.addColorStop = (at, value) => stop.call(gradient, at, colour(value));
+          return gradient;
+        };
+      }
+    };
     const apiFor = (box) => {
       const api = {
         mark: (topic, ok) => { mark(topic, ok); },
@@ -1046,27 +1260,33 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
         // ChatGPT also reaches for api.camera and api.renderer, so what three() returns is on api too.
         three: (options) => stage(box, options || {}).then((out) => { Object.assign(api, out); return out; }),
-        // A canvas that stays sharp on dense screens; onResize(fn) draws now and again after a resize or theme change.
+        // The canvas itself, so it can be appended and drawn on like any other, with .canvas, .ctx and .onResize beside it.
+        // .width and .height are page pixels; the pixels behind them follow the screen, so it stays sharp.
         canvas: (height) => {
-          const canvas = el(box, "canvas", "own");
-          const out = { canvas, ctx: canvas.getContext("2d"), width: 0, height: Math.min(420, Number(height) || 240) };
-          const size = () => {
+          const canvas = el(box, "canvas", "own"), ctx = canvas.getContext("2d"), css = { width: 0, height: 0 };
+          const set = (side, value) => {
             const ratio = W.devicePixelRatio || 1;
-            out.width = box.clientWidth || api.width;
-            canvas.width = Math.round(out.width * ratio);
-            canvas.height = Math.round(out.height * ratio);
-            canvas.style.width = out.width + "px";
-            canvas.style.height = out.height + "px";
-            out.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            css[side] = Math.max(0, Number(value) || 0);
+            Object.getOwnPropertyDescriptor(W.HTMLCanvasElement.prototype, side).set.call(canvas, Math.round(css[side] * ratio));
+            canvas.style[side] = css[side] + "px";
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
           };
-          size();
-          out.onResize = (fn) => {
-            const again = () => { size(); safe(fn, out); };
+          for (const side of ["width", "height"]) Object.defineProperty(canvas, side, { configurable: true, get: () => css[side], set: (value) => set(side, value) });
+          const size = (tall) => {
+            set("width", (canvas.parentElement || box).clientWidth || api.width);
+            set("height", tall);
+          };
+          size(Math.min(420, Number(height) || 240));
+          themed(canvas, ctx);
+          canvas.canvas = canvas;
+          canvas.ctx = ctx;
+          canvas.onResize = (fn) => {
+            const again = () => { size(css.height); safe(fn, canvas); };
             sizeWatchers.push(again);
             themeWatchers.push(() => again());
-            safe(fn, out);
+            safe(fn, canvas);
           };
-          return out;
+          return canvas;
         },
       };
       return api;
@@ -1086,11 +1306,12 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     });
     const freeDraw = (fn, box) => {
       styled.run(box, () => safe(fn, box, apiFor(box)));
+      hideObjects(box);
       fit(box);
       setTimeout(() => fit(box), 100);
       sizeWatchers.push(() => fit(box));
     };
-    const own = drawing(data.draw ?? data.render ?? data.setup ?? data.visual);
+    const own = data.graph ? null : drawing(data.draw ?? data.render ?? data.setup ?? data.visual);
     if (own) freeDraw(own, el(top, "div", "part draw"));
 
     // ---------- concept map, top to bottom
@@ -1256,6 +1477,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       for (let t = Math.ceil(lo / step) * step; t <= hi + step / 1e6 && out.length < 20; t += step) out.push(Number(t.toFixed(10)));
       return out;
     };
+    const MEETING = /equilibri|intersect|\bcross(es|ing)?\b|\bmeet(s|ing)?\b|break[\s-]?even/i;
     const drawGraph = (spec, part) => {
       const box = el(part, "div", "graph");
       const xName = str(spec.x) || "x", yName = str(spec.y) || "y";
@@ -1294,7 +1516,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const legend = el(box, "div", "legend meta"), read = el(box, "div", "read");
       const points = list(spec.points).map((p) => ({ label: str(p && p.label), at: p && (typeof p.at === "function" ? p.at : Array.isArray(p.at) ? () => p.at : formula(p.at, ["v"])) })).filter((p) => p.at);
       const values = list(spec.values).map((r) => ({ label: str(r && r.label), f: r && formula(r.f, ["v"]) })).filter((r) => r.f);
-      const note = typeof spec.note === "function" ? spec.note : null;
+      const note = typeof spec.note === "function" ? spec.note : () => spec.note;
       const clip = "g" + Math.random().toString(36).slice(2);
       const render = () => {
         const width = plot.clientWidth;
@@ -1364,7 +1586,14 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
           for (const [x, y] of found) { dots.push({ x, y }); says.push(fmt(pair[0].label) + " meets " + fmt(pair[1].label) + " at " + fmt(xName) + " " + short(Math.abs(x) < (x1 - x0) / 1e6 ? 0 : x) + ", " + fmt(yName) + " " + short(Math.abs(y) < span / 1e6 ? 0 : y)); }
           if (!found.length) says.push(fmt(pair[0].label) + " and " + fmt(pair[1].label) + " do not meet in this range");
         }
+        const crossed = dots.length;
         for (const p of points) {
+          // The card finds the crossing itself; a hand-placed point for it would sit beside the true one, so only its name is kept.
+          if (spec.cross && pair.length === 2 && MEETING.test(p.label)) {
+            const dot = dots.slice(0, crossed).find((d) => !d.label);
+            if (dot) dot.label = p.label;
+            continue;
+          }
           let at = null;
           try { at = p.at(v); } catch (error) { /* left out below */ }
           const x = Number(at && at[0]), y = Number(at && at[1]);
@@ -1404,7 +1633,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
           if (!place(l.label, spots, i)) listed(i, pts.length ? l.label : l.label + ": outside the graph");
         });
         for (const r of values) { const y = valueOf(r.f, v); says.push(fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
-        if (note) safe(() => { const t = str(note(v)); if (t) says.push(fmt(t)); });
+        safe(() => { const t = str(note(v)); if (t) says.push(fmt(t)); });
         read.innerHTML = says.map((t) => "<p>" + t + "</p>").join("");
       };
       if (!lines.length || !lines.some((l) => { for (let i = 0; i <= 50; i++) if (!Number.isNaN(valueOf(l.f, x0 + ((x1 - x0) * i) / 50, v))) return true; return false; })) {
