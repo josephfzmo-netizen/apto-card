@@ -18,10 +18,23 @@
     // Dark text on the light violet: white on it would not reach 4.5 to 1.
     dark: { bg: "#14151c", card: "#1d1e29", ink: "#f1f1f6", mu: "#a9a9bd", line: "#3a3554", track: "#2b2840", acc: "#8b74ff", on: "#16141f", logo: "#a99bff" },
   };
+  // ChatGPT draws with the host's variable names, and the host fills some with near-invisible greys and a navy. Here they all mean apto's colours.
+  // Every name reads as text, "muted" included. A colour written out in the drawing itself is left as written.
+  const HOST_NAMES = Object.entries({
+    ink: "foreground text text-primary ink fg heading color-text text-color card-foreground secondary-foreground popover-foreground",
+    mu: "muted muted-foreground text-secondary text-muted secondary-text",
+    acc: "accent primary ring color-accent color-primary",
+    card: "card surface surface-secondary secondary panel",
+    bg: "background bg popover",
+    line: "border line input divider",
+    track: "track",
+    on: "primary-foreground accent-foreground",
+  }).map(([ours, names]) => names.split(" ").map((n) => "--" + n + ":var(--ap-" + ours + ")").join(";")).join(";");
+
   // "&" stands for #apto-card. Element rules use :where so whatever ChatGPT draws can restyle them, while the host's own element colours lose.
   const CSS = `
 html,body{background:transparent!important;margin:0!important;padding:0!important}
-&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:var(--ap-acc)}
+&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:var(--ap-acc);__HOST__}
 & *{box-sizing:border-box}
 & [hidden]{display:none!important}
 div:where(&) :is(h1,h2,h3,h4,h5,h6,p,li,div,span,label,small,b,i){color:inherit;font-family:inherit;letter-spacing:normal}
@@ -32,6 +45,9 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
 & button:active{transform:scale(.97)}
 & :focus-visible{outline:2px solid var(--ap-acc);outline-offset:2px}
 & input:focus{border-color:var(--ap-acc)}
+div:where(&) input:is([type=range],[type=checkbox],[type=radio]){min-height:0;padding:0;margin:4px 6px 4px 0;border:0;border-radius:0;background:none;vertical-align:middle;accent-color:var(--ap-acc)}
+div:where(&) input[type=range]{display:block;width:100%;height:24px;margin:8px 0}
+div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
 & .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
 & .head svg{display:block;flex:none}
 & .mode::after{content:"";position:absolute;inset:-4px}
@@ -41,7 +57,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
 & .prog.off{background:transparent}
 & .meta{color:var(--ap-mu);font-size:13px;line-height:17px;margin:0 0 6px;font-variant-numeric:tabular-nums}
 & .q{font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.015em;margin:0 0 14px}
-& .opts{display:grid;gap:8px}
+& .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 & .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-radius:10px;text-align:left;padding:10px 14px;font-weight:400;font-size:15px}
 & .opt:hover{border-color:var(--ap-acc)}
 & .key{flex:none;width:16px;color:var(--ap-mu);font-size:13px;font-weight:500}
@@ -84,27 +100,229 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
 & input.no{border:2px dashed var(--ap-ink);text-decoration:line-through}
 & .map{position:relative}
 & .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-& .row{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:52px}
+& .row{position:relative;display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:12px;margin-top:52px}
+& .wide .row{margin-top:38px}
 & .row:first-of-type{margin-top:0}
 & .node,& .node:hover{position:relative;z-index:1;border-radius:12px;background:var(--ap-card);min-width:88px;max-width:190px;padding:10px 14px;text-align:center}
+& .wide .node,& .wide .node:hover{min-width:150px;max-width:230px}
 & .node[aria-pressed=true]{border:2px solid var(--ap-acc)}
-& .edge{position:absolute;z-index:2;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:6px;padding:0 6px;font-size:12px;line-height:16px;max-width:130px;text-align:center}
+& .edge{width:max-content;max-width:150px;position:absolute;z-index:2;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:6px;padding:0 6px;font-size:12px;line-height:16px;max-width:130px;text-align:center}
 & .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
 & canvas{display:block;max-width:100%}
+& .stage{position:relative;margin:0 0 4px}
+& .stage canvas{width:100%;border-radius:16px;touch-action:pan-y;cursor:grab}
+& pre{display:block;max-width:100%;margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;text-align:left;background:var(--ap-card);border:1px solid var(--ap-line);border-radius:10px;font:400 13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ap-ink)}
+& pre code{font:inherit;background:none;padding:0;white-space:pre}
+& code{font:400 .92em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--ap-card);border-radius:4px;padding:1px 4px;white-space:pre-wrap;letter-spacing:0}
+& .given{margin:0 0 14px;min-width:0}
+& .passage{line-height:24px}
+& .tbl{overflow-x:auto}
+& table{border-collapse:collapse;font-size:14px;overflow-wrap:normal}
+& th,& td{border:1px solid var(--ap-line);padding:6px 10px;text-align:left;vertical-align:top}
+& th{background:var(--ap-card);font-weight:600}
+& .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}
+& .l3{position:absolute;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}
 & .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}
 @keyframes ap-in{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}
 @media (prefers-reduced-motion:reduce){& *{animation:none!important;transition:none!important}}
-`.replace(/&/g, "#apto-card");
+`.replace(/__HOST__/, HOST_NAMES).replace(/&/g, "#apto-card");
+
+  // ---------------------------------------------------------------- 3D
+  // Loaded only when a drawing asks for it. One pinned module, so there is one THREE.
+  const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
+  const stillness = () => !!(W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const stage = (box, options) => {
+    const wrap = el(box, "div", "stage"), waitingLine = el(wrap, "p", "meta", "Loading the model");
+    // A failure says so once and never comes back, so the code that needs the model stops there and the rest of the card works.
+    const gone = (error) => {
+      console.warn(error);
+      wrap.innerHTML = "";
+      el(wrap, "p", "note", "The 3D model could not be shown here.");
+      return new Promise(() => {});
+    };
+    return import(THREE_URL).then((THREE) => {
+      const probe = D.createElement("canvas");
+      if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) return gone("no WebGL");
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      waitingLine.remove();
+      const canvas = wrap.appendChild(renderer.domElement);
+      canvas.tabIndex = 0;
+      canvas.setAttribute("aria-label", "3D model. Drag or use the arrow keys to turn it.");
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.01, 10000);
+      const turn = new THREE.Group(), root = new THREE.Group();
+      turn.add(root);
+      scene.add(turn, camera, new THREE.HemisphereLight(0xffffff, 0x555577, 1.7));
+      // The key light travels with the camera, so the side facing the student is always lit.
+      const key = new THREE.DirectionalLight(0xffffff, 1.6);
+      key.position.set(1, 1.5, 2);
+      camera.add(key);
+      const labels = [];
+      let distance = 8, zoom = 1, yaw = 0.5, pitch = 0.3, spin = 0, lift = 0, touched = false, seen = true, running = 0;
+      const resize = () => {
+        const width = wrap.clientWidth;
+        if (!width) return;
+        const height = Number(options.height) || Math.round(Math.max(240, Math.min(420, width * 0.6)));
+        renderer.setPixelRatio(Math.min(W.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+        canvas.style.height = height + "px";
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      };
+      // Centres what is in root and backs the camera off until all of it fits.
+      const frame = () => {
+        resize();
+        turn.rotation.set(0, 0, 0);
+        root.position.set(0, 0, 0);
+        turn.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(root);
+        if (bounds.isEmpty()) return;
+        const mid = bounds.getCenter(new THREE.Vector3()), ball = new THREE.Sphere();
+        // How far it reaches sideways while turning, part by part, so a flat ring of orbits is not framed as if it were a ball.
+        let wide = 0;
+        root.traverse((o) => {
+          if (!o.geometry) return;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          wide = Math.max(wide, Math.hypot(ball.center.x - mid.x, ball.center.z - mid.z) + ball.radius);
+        });
+        root.position.copy(mid).negate();
+        const tall = (bounds.max.y - bounds.min.y) / 2, tan = Math.tan((camera.fov * Math.PI) / 360);
+        // The view looks down a little, so width shows as some height too.
+        distance = (Math.max(wide / (tan * camera.aspect), Math.max(tall + wide * 0.3, wide * 0.45) / tan) + wide * 0.3) * 1.06 || 8;
+        camera.near = distance / 100;
+        camera.far = distance * 20;
+        camera.updateProjectionMatrix();
+      };
+      // A label is page text laid over the model: it always faces the student, follows the theme and stays sharp.
+      const label = (text, position) => {
+        const tag = el(wrap, "span", "l3", fmt(text));
+        const object = position && position.isObject3D ? position : null;
+        const point = new THREE.Vector3();
+        if (Array.isArray(position)) point.fromArray(position);
+        else if (position && !object) point.copy(position);
+        const entry = { element: tag, object, position: point };
+        labels.push(entry);
+        return entry;
+      };
+      const world = new THREE.Vector3();
+      const draw = () => {
+        if (!canvas.isConnected) return dispose();
+        running = requestAnimationFrame(draw);
+        if (!seen) return;
+        if (!touched && !stillness()) yaw += 0.003;
+        yaw += spin;
+        pitch = Math.max(-1.4, Math.min(1.4, pitch + lift));
+        spin *= 0.9;
+        lift *= 0.9;
+        turn.rotation.set(pitch, yaw, 0);
+        camera.position.set(0, 0, distance * zoom);
+        renderer.render(scene, camera);
+        const width = wrap.clientWidth, height = canvas.clientHeight;
+        for (const l of labels) {
+          if (l.object) l.object.getWorldPosition(world);
+          else root.localToWorld(world.copy(l.position));
+          world.project(camera);
+          const half = l.element.offsetWidth / 2;
+          l.element.hidden = world.z > 1;
+          l.element.style.left = Math.max(half, Math.min(width - half, ((world.x + 1) / 2) * width)) + "px";
+          l.element.style.top = Math.max(10, Math.min(height - 10, ((1 - world.y) / 2) * height)) + "px";
+        }
+      };
+      // Drag turns, pinch and wheel zoom. touch-action leaves an up and down swipe to the page.
+      const pointers = new Map();
+      let gap = 0;
+      const nearer = (factor) => { zoom = Math.max(0.35, Math.min(3, zoom * factor)); };
+      canvas.onpointerdown = (e) => { touched = true; pointers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; };
+      canvas.onpointermove = (e) => {
+        const last = pointers.get(e.pointerId);
+        if (!last) return;
+        pointers.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pointers.size === 1) { spin = (e.clientX - last[0]) * 0.008; lift = (e.clientY - last[1]) * 0.008; return; }
+        const [a, b] = [...pointers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (gap && now) nearer(gap / now);
+        gap = now;
+      };
+      canvas.onpointerup = canvas.onpointercancel = (e) => { pointers.delete(e.pointerId); gap = 0; };
+      // The wheel zooms only once the student has taken hold of the model; before that it scrolls the page.
+      canvas.addEventListener("wheel", (e) => { if (!touched) return; e.preventDefault(); nearer(e.deltaY > 0 ? 1.08 : 0.93); }, { passive: false });
+      canvas.onkeydown = (e) => {
+        const move = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+        if (move) { e.preventDefault(); touched = true; spin += move[0]; lift += move[1]; }
+      };
+      const sizes = W.ResizeObserver && new ResizeObserver(() => resize());
+      if (sizes) sizes.observe(wrap);
+      const sight = W.IntersectionObserver && new IntersectionObserver((list_) => { seen = list_[list_.length - 1].isIntersecting; });
+      if (sight) sight.observe(canvas);
+      const dispose = () => {
+        cancelAnimationFrame(running);
+        if (sizes) sizes.disconnect();
+        if (sight) sight.disconnect();
+        scene.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          list(o.material).forEach((m) => m.dispose());
+        });
+        renderer.dispose();
+      };
+      resize();
+      running = requestAnimationFrame(draw);
+      // Framed once the code after "await api.three()" has added its parts.
+      setTimeout(frame);
+      return { THREE, scene, camera, renderer, root, label, frame };
+    }).catch(gone);
+  };
 
   // ---------------------------------------------------------------- strings
   const str = (s) => (s == null ? "" : typeof s === "object" ? "" : String(s));
   const esc = (s) => str(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   // ^ and _ become superscript and subscript only after a letter, a digit or a closing bracket; a snake_case word stays as typed.
-  const fmt = (s) => esc(s).replace(/(?<=[\p{L}\p{N})\]])([\^_])(?:\{([^{}]*)\}|([+-]?\d+|\p{L}(?!\p{L})|[+-]))/gu, (m, op, braced, one) => {
-    const tag = op === "^" ? "sup" : "sub";
-    return "<" + tag + ">" + (braced != null ? braced : one) + "</" + tag + ">";
-  });
+  // Bold and italic only when the stars clearly pair around words, so 2*3*4 and x**2 stay as typed.
+  const prose = (s) => esc(s)
+    .replace(/(?<![\p{L}\p{N}*])\*\*(?=[\p{L}\p{N}])([^*\n]*?[\p{L}\p{N}.!?:)])\*\*(?![\p{L}\p{N}*])/gu, "<b>$1</b>")
+    .replace(/(?<![\p{L}\p{N}*])\*(?=\p{L})([^*\n]*?[\p{L}\p{N}.!?)])\*(?![\p{L}\p{N}*])/gu, "<i>$1</i>")
+    .replace(/(?<=[\p{L}\p{N})\]])([\^_])(?:\{([^{}]*)\}|([+-]?\d+|\p{L}(?!\p{L})|[+-]))/gu, (m, op, braced, one) => {
+      const tag = op === "^" ? "sup" : "sub";
+      return "<" + tag + ">" + (braced != null ? braced : one) + "</" + tag + ">";
+    })
+    .replace(/\r?\n/g, "<br>");
+  const block = (code) => "<pre><code>" + esc(code) + "</code></pre>";
+  // ``` fences and `inline code` are shown exactly as written; everything else is prose.
+  const fmt = (s) => str(s).split(/(```[\s\S]*?```|`[^`\n]+`)/).map((part, i) => {
+    if (!(i % 2)) return prose(part);
+    if (!part.startsWith("```")) return "<code>" + esc(part.slice(1, -1)) + "</code>";
+    return block(part.slice(3, -3).replace(/^[\w+#-]*\r?\n/, ""));
+  }).join("");
+
+  // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
+  // and any other text field when the question points at "this code", "this passage" and the like. Never a field that gives the answer away.
+  const KNOWN = /^(q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
+  const GIVES_AWAY = /answer|correct|solution|explain|explanation|rationale|feedback|reason|reveal|key$/i;
+  const CODE_LIKE = /code|snippet|program|script|listing/i;
+  const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
+  const POINTS_AT = /\b(this|these|the following|the (code|passage|table|data|graph|snippet|program|text|equation|excerpt)|below|above)\b/i;
+  const isTable = (t) => Array.isArray(t) && t.length > 0 && t.every(Array.isArray);
+  const blocks = (raw) => {
+    const out = [], add = (kind, value) => out.push({ kind, value });
+    if (str(raw.text)) add("text", str(raw.text));
+    if (str(raw.code)) add("code", str(raw.code));
+    if (isTable(raw.table)) add("table", raw.table);
+    else if (str(raw.table)) add("code", str(raw.table));
+    if (raw.q || raw.question) { if (str(raw.prompt)) add("text", str(raw.prompt)); }
+    const points = POINTS_AT.test(str(raw.q || raw.question || raw.prompt));
+    for (const [name, value] of Object.entries(raw)) {
+      if (KNOWN.test(name) || GIVES_AWAY.test(name)) continue;
+      if (isTable(value)) add("table", value);
+      else if (!str(value) || typeof value !== "string") continue;
+      else if (CODE_LIKE.test(name)) add("code", value);
+      else if (PASSAGE_LIKE.test(name) || (points && !out.length)) add(/\n[ \t]/.test(value) ? "code" : "text", value);
+    }
+    return out;
+  };
+  const showBlock = (box, b) => {
+    if (b.kind === "code") el(box, "div", "given", block(b.value.replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "")));
+    else if (b.kind === "text") el(box, "div", "given passage", fmt(b.value));
+    else el(box, "div", "given tbl", "<table>" + b.value.map((row, i) => "<tr>" + row.map((cell) => { const t = i ? "td" : "th"; return "<" + t + ">" + fmt(cell) + "</" + t + ">"; }).join("") + "</tr>").join("") + "</table>");
+  };
   // The result line splits on | ; and newlines, so a name may not hold them.
   const clean = (s) => str(s).replace(/[|;\s]+/g, " ").replace(/attempt:/gi, "").trim().slice(0, 80);
   const list = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
@@ -139,19 +357,44 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
   };
 
   // ---------------------------------------------------------------- what a student typed
-  const plain = (s) => str(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, "").replace(/[.!?;:,]+$/, "");
+  // The same answer written another way counts; two different answers never become one.
+  const RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ", LOWERED = "₀₁₂₃₄₅₆₇₈₉₊₋₍₎";
+  const plain = (s, exact) => {
+    let t = str(s).trim()
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^{" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + "}")
+      .replace(/[₀-₉₊₋₍₎]/g, (c) => "0123456789+-()"[LOWERED.indexOf(c)])
+      // Accents come off letters only, so a struck-through sign such as "≠" stays itself.
+      .normalize("NFD").replace(/(?<=\p{L})\p{M}+/gu, "").normalize("NFC")
+      .replace(/[−–—‐‑]/g, "-").replace(/[’′]/g, "'").replace(/\*\*/g, "^").replace(/π/g, " pi ")
+      .replace(/√\s*\(/g, "sqrt(").replace(/√\s*(\d+(?:\.\d+)?|\p{L})/gu, "sqrt($1)")
+      .replace(/_\{?(\d+)\}?/g, "$1");
+    // ^{3} and ^(3) are ^3. A digit straight after stays a separate factor.
+    t = t.replace(/\^\s*(?:\{\s*([+-]?[\p{L}\d.]+)\s*\}|\(\s*([+-]?[\p{L}\d.]+)\s*\))(\s*)(?=(\d)?)/gu, (m, a, b, gap, digit) => "^" + (a || b) + (digit ? "×" : gap))
+      .replace(/\^\{([^{}]*)\}/g, "^($1)")
+      // Between two numbers a times sign or a gap is kept, so 2*3 is never 23; anywhere else it is dropped.
+      .replace(/(\d)(?:\s*[*·×⋅]\s*|\s+)(?=\d)/g, "$1×")
+      .replace(/(?<!\d)×|×(?!\d)|[*·⋅]/g, "")
+      .replace(/\s+/g, "")
+      .replace(/[.?;:,]+$/, "").replace(/(?<=\p{L}{2})!+$/u, "");
+    return exact ? t : t.toLowerCase();
+  };
   const number = (s) => {
-    let t = s.replace(/−/g, "-");
+    let t = s;
     if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+    const part = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\/(\d+(?:\.\d*)?)$/.exec(t);
+    if (part) return Number(part[2]) ? Number(part[1]) / Number(part[2]) : null;
     return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/.test(t) ? Number(t) : null;
   };
+  // "f'(x) =", "y =", "dy/dx =" in front of an answer says which thing it is; dropped when the accepted answer has no "=".
+  const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}\s*['’′]{0,2}\s*(?:\(\s*[a-z]\s*\))?)\s*=(?!=)\s*(?=\S)/i;
   const typedRight = (typed, item) => {
-    const unit = plain(item.unit);
-    const bare = (s) => { const t = plain(s); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
-    const mine = bare(typed), n = number(mine), slack = Math.abs(Number(item.tolerance) || 0);
-    return mine !== "" && item.accept.some((a) => {
-      const want = bare(a), m = number(want);
-      return n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want;
+    const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
+    const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
+    const slack = Math.abs(Number(item.tolerance) || 0);
+    return item.accept.some((a) => {
+      const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
+      const n = number(mine), m = number(want);
+      return mine !== "" && (n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want);
     });
   };
 
@@ -166,7 +409,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
   };
   const readItem = (raw) => {
     if (!raw || typeof raw !== "object") return null;
-    const base = { q: str(raw.q || raw.question), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic) };
+    const base = { q: str(raw.q || raw.question || raw.prompt), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic) };
     if (raw.front != null) return { ...base, kind: "flip", front: str(raw.front), back: str(raw.back) };
     let choices = list(raw.choices).map(str).filter((c) => c !== "");
     let answer = raw.answer;
@@ -178,15 +421,94 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       return right.length ? { ...base, kind: many ? "many" : "one", choices: choices.slice(0, 9), right: right.filter((i) => i < 9) } : null;
     }
     const accept = list(raw.accept != null ? raw.accept : answer).map(str).filter(Boolean);
-    return accept.length ? { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance } : null;
+    return accept.length ? { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance, caseSensitive: raw.caseSensitive === true } : null;
+  };
+
+  // ChatGPT often numbers its own questions, which shows the number twice beside "1 of 4". Only our own position is taken off,
+  // and not before a month or a grammar word that makes it an ordinal ("3. Mai", "3. Person").
+  const unnumber = (text, position) => {
+    const m = /^\s*(\d{1,2})([.)])\s+(?=\S)/.exec(text);
+    if (!m || Number(m[1]) !== position) return text;
+    const rest = text.slice(m[0].length);
+    return m[2] === "." && /^(januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|jahrhundert|person)(?!\p{L})/iu.test(rest) ? text : rest;
+  };
+
+  // apto saves by topic. Without one of its own an item is named by what it tests, so different items stay apart.
+  const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
+  const firstWords = (s) => clean(str(s).replace(/```[\s\S]*?```/g, "").replace(/[{}^_`*]/g, "")).split(" ").slice(0, 6).join(" ").replace(/[\s.?!:,]+$/, "");
+  const nameItems = (items, cardTopic) => {
+    const own = items.map((item) => !!clean(item.topic) && !same(item.topic, cardTopic));
+    items.forEach((item, i) => {
+      if (own[i]) return;
+      let name = "";
+      if (item.kind === "flip") name = firstWords(item.front);
+      else {
+        const answer = clean(item.kind === "typed" ? item.accept[0] : item.right.map((n) => item.choices[n]).join(" and "));
+        // "True" or a bare number names nothing.
+        if (answer && answer.split(" ").length <= 4 && !/^(true|false|[-+]?[\d.,]+)$/i.test(answer)) name = answer;
+        else if (/^(true|false|[-+]?[\d.,]+)$/i.test(answer)) name = firstWords(item.q);
+      }
+      item.name = name || cardTopic;
+    });
+    // Two different items never share a made-up name while their questions differ.
+    const count = {};
+    items.forEach((item, i) => { if (!own[i]) count[item.name] = (count[item.name] || 0) + 1; });
+    items.forEach((item, i) => {
+      if (own[i]) item.name = item.topic;
+      else if (count[item.name] > 1) item.name = firstWords(item.q || item.front) || item.name;
+    });
+  };
+
+  // ---------------------------------------------------------------- the order of the choices
+  // ChatGPT puts the right answer first far too often, so choices are shuffled once per card, unless their order says something.
+  const YES_NO = /^(true|false|yes|no|verdadero|falso|s[ií]|vrai|faux|oui|non)$/i;
+  const ORDERED = /^\s*(?:[<>~≤≥=$€£+−-]*\s*\.?\d|(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|(?:none|very low|low|medium|moderate|high|very high|small|large|first|second|third|fourth|fifth)\s*[.]?$)/i;
+  const BY_PLACE = [
+    /\b(all|none|both|neither|any|one|two|each) of (the )?(above|below|previous|preceding)\b|\b(all|none|both|neither) (of )?(the )?above\b|todas las anteriores|ninguna de las anteriores/i,
+    /\bthe (first|second|third|fourth|fifth|last|former|latter) (one|two|three|choice|option|answer|statement)\b/i,
+    /\b(?:[Cc]hoices?|[Oo]ptions?|[Aa]nswers?|[Ll]etters?) \(?[A-I]\b/,
+    /\b(?:[Bb]oth|[Nn]either|[Ee]ither) \(?[A-I]\)? (?:and|or|nor) \(?[A-I]\b/,
+    /(?<!\p{L} )\b[A-I] (?:and|or) [A-I](?: only\b| are (?:correct|right|true)\b|\s*$)/u,
+    /(?:^|[.;:!?] )\(?[B-I]\)? is\b|\b[A-I] is (?:wrong|correct|right|incorrect)\b|\([A-I]\)/,
+  ];
+  const keepsOrder = (item, raw) => raw.keepOrder === true ||
+    item.choices.every((c) => YES_NO.test(c.trim())) || item.choices.some((c) => YES_NO.test(c.trim()) && item.choices.length < 4) ||
+    item.choices.every((c) => ORDERED.test(c)) ||
+    [...item.choices, item.q, item.why, item.hint].some((text) => BY_PLACE.some((rule) => rule.test(text)));
+  const shuffle = (item, random) => {
+    const order = item.choices.map((c, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    item.choices = order.map((i) => str(item.choiceText[i]));
+    item.right = item.right.map((i) => order.indexOf(i));
+  };
+  // The questions as they will be asked. data.seed fixes the order, for tests.
+  const prepare = (data) => {
+    let seed = (Math.abs(Math.floor(Number(data.seed))) % 2147483646) + 1;
+    const random = data.seed == null ? Math.random : () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    if (data.seed != null) for (let i = 0; i < 8; i++) random();
+    return list(data.items).map((raw, i) => {
+      let item = null;
+      try {
+        item = readItem(raw);
+        if (item) {
+          item.q = unnumber(item.q, i + 1);
+          if (item.front != null) item.front = unnumber(item.front, i + 1);
+          if (item.choices && data.keepOrder !== true && !keepsOrder(item, raw)) { item.choiceText = item.choices; shuffle(item, random); delete item.choiceText; }
+        }
+      } catch (error) { console.warn(error); }
+      if (!item) console.warn("apto card: item " + (i + 1) + " left out, it has no usable answer");
+      return item;
+    }).filter(Boolean);
   };
 
   // ---------------------------------------------------------------- crossword layout: by code, so crossings always agree
-  const lay = (words, maxCols) => {
+  // Words in one order, placed greedily.
+  const layOrder = (all, maxCols) => {
     const cells = {}, placed = [], loose = [];
     let box = [0, 0, 0, 0];
-    const all = list(words).map((w) => ({ a: str(w && w.word).normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w && w.clue), topic: str(w && (w.topic || w.word)) }))
-      .filter((w) => w.a).sort((a, b) => b.a.length - a.a.length);
     const place = (w) => {
       const a = w.a, n = a.length;
       let best;
@@ -224,10 +546,61 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
     };
     // A word with no crossing yet may get one after later words are down.
     all.filter((w) => !place(w)).forEach((w) => { if (!place(w)) loose.push(w); });
+    return { cells, placed, loose, box };
+  };
+  // Which order is tried decides which words fit: all orders up to 5 words, else 150 from a fixed seed, within 25 ms.
+  // The most words placed wins, then the most compact.
+  const lay = (words, maxCols) => {
+    const all = words.map((w) => ({ ...w })).sort((a, b) => b.a.length - a.a.length);
+    const orders = [all];
+    if (all.length <= 5) {
+      const permute = (head, rest) => rest.length ? rest.forEach((w, i) => permute([...head, w], rest.filter((x, j) => j !== i))) : orders.push(head);
+      permute([], all);
+    } else {
+      let seed = 1;
+      for (let n = 0; n < 150; n++) {
+        const order = [...all];
+        for (let i = order.length - 1; i > 0; i--) {
+          seed = (seed * 48271) % 2147483647;
+          const j = seed % (i + 1);
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        orders.push(order);
+      }
+    }
+    const began = performance.now();
+    let best;
+    for (const order of orders) {
+      // Each try places its own copies.
+      const out = layOrder(order.map((w) => ({ ...w })), maxCols);
+      const [y0, x0, y1, x1] = out.box, size = (y1 - y0 + 1) * (x1 - x0 + 1) + (x1 - x0) * 2;
+      const score = out.placed.length * 100000 - size;
+      if (!best || score > best.score) best = { score, out };
+      if (performance.now() - began > 18) break;
+    }
+    const { cells, placed, loose, box } = best.out;
     placed.sort((a, b) => a.r - b.r || a.c - b.c);
     let number_ = 0, last;
     for (const w of placed) { if (last !== w.r + "," + w.c) number_++; last = w.r + "," + w.c; w.n = number_; }
     return { cells, placed, loose, box };
+  };
+
+  // A word's topic when none was given: a word written in capitals is saved in normal case. A short one stays in capitals
+  // only when the data writes it that way somewhere else ("DNA" in a clue).
+  const readWords = (data) => {
+    const rows = list(data.words).filter(Boolean);
+    let elsewhere = "";
+    try { elsewhere = JSON.stringify([data.topic, data.items, rows.map((w) => w.clue)]) || ""; } catch (error) { /* nothing to look in */ }
+    return rows.map((w) => {
+      const word = str(w.word).trim();
+      let topic = str(w.topic);
+      if (!topic) {
+        const shouted = word === word.toUpperCase() && word !== word.toLowerCase();
+        const kept = [...word].length <= 4 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
+        topic = shouted && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
+      }
+      return { a: word.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w.clue), topic };
+    }).filter((w) => w.a);
   };
 
   // ---------------------------------------------------------------- the card
@@ -303,11 +676,17 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       finishButton.innerHTML = label;
       finishButton.className = "fin " + (cls || "");
       finishButton.hidden = false;
+      quiet();
     };
+    // A drawing with its own Finish button keeps the only one. Looked at after the drawing's own click has finished.
+    const quiet = () => setTimeout(() => {
+      if (finishButton && !items.length && !collectors.length && [...top.querySelectorAll("button")].some((b) => /^\s*finish\b/i.test(b.textContent))) finishButton.hidden = true;
+    });
     const mark = (topic, ok) => {
       if (done) return -1;
       marks.push([topic, !!ok]);
       if (!finishButton) offerFinish("Finish now");
+      else quiet();
       return marks.length - 1;
     };
 
@@ -373,6 +752,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
       get width() { return top.clientWidth || root.clientWidth; },
       onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
+      three: (options) => stage(api.box || top, options || {}),
       // A canvas that stays sharp on dense screens; onResize(fn) draws now and again after a resize or theme change.
       canvas: (height) => {
         const box = api.box || top;
@@ -431,6 +811,8 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
         if (!pointed.has(id) && below.length) n.layer = Math.min(...below) - 1;
       }
       const part = el(top, "div", "part"), holder = el(part, "div", "map");
+      // A wide card gives the boxes more width and the rows less height.
+      if (part.clientWidth >= 620) holder.classList.add("wide");
       const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
       holder.appendChild(lines);
       const layers = [];
@@ -467,27 +849,52 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
         if (!base.width) return;
         lines.setAttribute("width", base.width);
         lines.setAttribute("height", base.height);
-        let paths = "";
         tags.splice(0).forEach((t) => t.remove());
-        const taken = [...holder.querySelectorAll(".node")].map((n) => n.getBoundingClientRect());
-        for (const e of edges) {
-          const a = at[str(e.from)].b.getBoundingClientRect(), b = at[str(e.to)].b.getBoundingClientRect();
-          const downward = b.top >= a.bottom;
-          const x1 = a.left + a.width / 2 - base.left, y1 = (downward ? a.bottom : a.top) - base.top;
-          const x2 = b.left + b.width / 2 - base.left, y2 = (downward ? b.top : b.bottom) - base.top;
-          const mid = (y1 + y2) / 2, tip = downward ? -6 : 6;
-          paths += '<path d="M' + x1 + " " + y1 + "C" + x1 + " " + mid + " " + x2 + " " + mid + " " + x2 + " " + y2 + '"/><path d="M' + (x2 - 4) + " " + (y2 + tip) + "L" + x2 + " " + y2 + "L" + (x2 + 4) + " " + (y2 + tip) + '"/>';
-          if (!e.label) continue;
-          // The word sits in the gap just above its target; one that would cover another word is left to the tap note.
-          const tag = el(holder, "span", "edge", fmt(e.label));
-          const x = x2 + (x1 - x2) * 0.2, y = y2 + (downward ? -20 : 20);
+        const rects = new Map([...nodes.keys()].map((id) => [id, at[id].b.getBoundingClientRect()]));
+        const drawn_ = edges.map((e) => ({ e, from: str(e.from), to: str(e.to), down: rects.get(str(e.to)).top >= rects.get(str(e.from)).bottom }));
+        // Several arrows at one box each get their own point on its edge, in the order of the boxes they come from or go to.
+        const port = (edge, mine, other) => {
+          const side = mine === "to" ? edge.down : !edge.down;
+          const share = drawn_.filter((d) => d[mine] === edge[mine] && (mine === "to" ? d.down : !d.down) === side)
+            .sort((a, b) => rects.get(a[other]).left - rects.get(b[other]).left);
+          const r = rects.get(edge[mine]);
+          return r.left - base.left + r.width * (0.15 + 0.7 * (share.indexOf(edge) + 0.5) / share.length);
+        };
+        for (const d of drawn_) {
+          const a = rects.get(d.from), b = rects.get(d.to);
+          const x1 = port(d, "from", "to"), y1 = (d.down ? a.bottom : a.top) - base.top;
+          const x2 = port(d, "to", "from"), y2 = (d.down ? b.top : b.bottom) - base.top;
+          const mid = (y1 + y2) / 2;
+          Object.assign(d, { x2, y2, tip: d.down ? -6 : 6, path: "M" + x1 + " " + y1 + "C" + x1 + " " + mid + " " + x2 + " " + mid + " " + x2 + " " + y2 });
+          d.points = Array.from({ length: 41 }, (_, i) => {
+            const t = i / 40, u = 1 - t;
+            const x = u * u * u * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x2;
+            const y = u * u * u * y1 + 3 * u * u * t * mid + 3 * u * t * t * mid + t * t * t * y2;
+            return [x, y];
+          });
+        }
+        const paths = drawn_.map((d) => '<path data-end="' + Math.round(d.x2) + "," + Math.round(d.y2) + '" d="' + d.path + '"/><path d="M' + (d.x2 - 4) + " " + (d.y2 + d.tip) + "L" + d.x2 + " " + d.y2 + "L" + (d.x2 + 4) + " " + (d.y2 + d.tip) + '"/>').join("");
+        // An edge word sits on its own line, clear of boxes, other words and every other line; with no such spot it is left to the tap note.
+        const taken = [...rects.values()].map((r) => ({ left: r.left - base.left, right: r.right - base.left, top: r.top - base.top, bottom: r.bottom - base.top }));
+        for (const d of drawn_) {
+          if (!d.e.label) continue;
+          const tag = el(holder, "span", "edge", fmt(d.e.label));
+          const half = tag.offsetWidth / 2, tall = tag.offsetHeight / 2;
+          // On its line first, then just beside it.
+          const tries = [0, -half - 3, half + 3].flatMap((dx) => [20, 24, 16, 28, 12, 32, 8].map((i) => [d.points[i][0] + dx, d.points[i][1], d.points[i][0]]));
+          const spot = tries.find(([cx, y, px]) => {
+            const x = Math.max(half, Math.min(base.width - half, cx));
+            const box = { left: x - half, right: x + half, top: y - tall, bottom: y + tall };
+            return Math.abs(x - px) <= half + 4
+              && !taken.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom)
+              && !drawn_.some((o) => o !== d && o.points.some(([ox, oy]) => ox > box.left - 2 && ox < box.right + 2 && oy > box.top - 2 && oy < box.bottom + 2));
+          });
+          if (!spot) { tag.remove(); continue; }
+          const x = Math.max(half, Math.min(base.width - half, spot[0]));
           tag.style.left = x + "px";
-          tag.style.top = y + "px";
-          const half = tag.offsetWidth / 2;
-          tag.style.left = Math.max(half, Math.min(base.width - half, x)) + "px";
-          const r = tag.getBoundingClientRect();
-          if (taken.some((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)) tag.remove();
-          else { taken.push(r); tags.push(tag); }
+          tag.style.top = spot[1] + "px";
+          taken.push({ left: x - half, right: x + half, top: spot[1] - tall, bottom: spot[1] + tall });
+          tags.push(tag);
         }
         lines.innerHTML = '<g fill="none" style="stroke:var(--ap-mu)" stroke-width="1.2">' + paths + "</g>";
       };
@@ -497,10 +904,11 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
     if (data.map) safe(drawMap, data.map);
 
     // ---------- crossword
-    const items = list(data.items).map((raw) => { try { return readItem(raw); } catch (error) { return null; } }).filter(Boolean);
-    const drawWords = (words) => {
+    const items = prepare(data);
+    safe(nameItems, items, str(data.topic));
+    const drawWords = () => {
       const part = el(top, "div", "part");
-      const grid_ = lay(words, Math.max(8, Math.min(18, Math.floor((part.clientWidth || 700) / 30))));
+      const grid_ = lay(readWords(data), Math.max(8, Math.min(18, Math.floor((part.clientWidth || 700) / 30))));
       const all = grid_.placed.concat(grid_.loose);
       if (!all.length) return;
       const box = el(part, "div", "xw");
@@ -580,7 +988,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       collectors.push(() => all.filter(full).map((w) => [w.topic, typed(w) === w.a]));
       offerFinish("Finish", items.length ? "" : "go");
     };
-    if (data.words) safe(drawWords, data.words);
+    if (data.words) safe(drawWords);
 
     // ---------- questions and cards, one at a time
     let at = 0, keys = null;
@@ -593,6 +1001,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       el(box, "p", "meta", (data.topic ? fmt(data.topic) + " · " : "") + (at + 1) + " of " + items.length);
       const picture = item.svg && safeSvg(item.svg);
       if (picture) el(box, "div", "pic").appendChild(picture);
+      item.blocks.forEach((b) => showBlock(box, b));
       const next = () => { at++; if (at < items.length) show(true); else finish(); };
       const onward = () => {
         const b = button(act, last ? "Finish" : "Next", "go", next);
@@ -602,7 +1011,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
       };
       const settle = (ok) => {
         setProgress((at + 1) / items.length);
-        return mark(item.topic, ok);
+        return mark(item.name, ok);
       };
       const explain = (lead) => {
         if (lead || item.why) el(box, "p", "say in", (lead ? "<b>" + lead + "</b> " : "") + fmt(item.why));
@@ -617,6 +1026,7 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
         const card = button(box, "<span>" + fmt(item.front) + "</span>", "flip", () => {
           card.onclick = null;
           el(card, "span", "back in", fmt(item.back));
+          if (item.why) el(card, "span", "back in", fmt(item.why));
           act.innerHTML = "";
           const rate = (label, cls, ok) => button(act, label, cls, () => { settle(ok); next(); });
           const got = rate("Got it", "go", true), still = rate("Still learning", "", false);
@@ -728,6 +1138,8 @@ div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-
   };
 
   W.apto = render;
+  render.typedRight = typedRight;
+  render.prepare = prepare;
 
   // The data may be set already, or a little later.
   const start = () => {
