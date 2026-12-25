@@ -79,6 +79,12 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
 & .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}
 & .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}
 & .pic svg{max-width:100%;height:auto}
+& .draw{contain:layout paint;overflow-clip-margin:4px}
+& >.head svg{width:24px!important;height:24px!important;margin:0!important;padding:0!important}
+& >.head .mode svg{width:16px!important;height:16px!important}
+& >.head button{width:auto!important;height:auto!important;margin:0!important;padding:0 14px!important;font-size:13px!important}
+& >.bar button{width:auto!important;height:auto!important;min-height:44px!important;padding:8px 18px!important;font-size:15px!important}
+& .opts>.opt:not(.draw *){width:100%!important;min-height:48px!important;margin:0!important;padding:10px 14px!important;font-size:15px!important}
 & :is(.pic,.draw) :is(svg,img){max-width:100%;max-height:380px;margin-left:auto;margin-right:auto}
 & :is(.pic,.draw) img{display:block;object-fit:contain}
 @media (max-width:520px){& :is(.pic,.draw) :is(svg,img){max-height:300px}}
@@ -318,11 +324,22 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
   const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
   const POINTS_AT = /\b(this|these|the following|the (code|passage|table|data|graph|snippet|program|text|equation|excerpt)|below|above)\b/i;
   const isTable = (t) => Array.isArray(t) && t.length > 0 && t.every(Array.isArray);
+  // A table as rows of cells, {headers,rows}, or one object per row: all are drawn.
+  const tableOf = (t) => {
+    if (!t || typeof t !== "object") return null;
+    const head = !Array.isArray(t) && (t.headers || t.columns);
+    const rows = Array.isArray(t) ? t : [].concat(t.rows || Object.entries(t));
+    if (!rows.length) return null;
+    const keys = [...new Set(rows.flatMap((x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x) : [])))];
+    const out = rows.map((x) => (Array.isArray(x) ? x : x && typeof x === "object" ? keys.map((k) => x[k]) : [x]));
+    return head ? [[].concat(head), ...out] : keys.length ? [keys, ...out] : out;
+  };
   const blocks = (raw) => {
     const out = [], add = (kind, value) => out.push({ kind, value });
     if (str(raw.text)) add("text", str(raw.text));
     if (str(raw.code)) add("code", str(raw.code));
-    if (isTable(raw.table)) add("table", raw.table);
+    const table = tableOf(raw.table);
+    if (table) add("table", table);
     else if (str(raw.table)) add("code", str(raw.table));
     if (raw.q || raw.question) { if (str(raw.prompt)) add("text", str(raw.prompt)); }
     const points = POINTS_AT.test(str(raw.q || raw.question || raw.prompt));
@@ -478,7 +495,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     if (typeof a === "number") return choices[a] != null ? a : -1;
     const t = str(a).trim().toLowerCase();
     let i = choices.findIndex((c) => str(c).trim().toLowerCase() === t);
-    if (i < 0 && /^[a-i][).]?$/.test(t)) i = t.charCodeAt(0) - 97;
+    if (i < 0 && /^[a-z][).]?$/.test(t)) i = t.charCodeAt(0) - 97;
     if (i < 0 && /^\d+$/.test(t)) i = Number(t);
     return choices[i] != null ? i : -1;
   };
@@ -533,7 +550,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     base.q = unrepeat(base.q, code);
     const asks = !!(base.q || base.blocks.length || base.svg || base.live);
     const look = (choices) => {
-      const item = { ...base, kind: "look", choices: (choices || []).slice(0, 9) };
+      const item = { ...base, kind: "look", choices: choices || [] };
       item.q = item.q || textOf(raw.front) || textOf(raw.back);
       if (!item.q && !item.blocks.length) for (const [name, value] of Object.entries(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name)) item.blocks.push({ kind: "text", value });
       return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
@@ -543,12 +560,15 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 
     if (raw.choices == null && raw.order != null) {
       const steps = flat(raw.order).map(textOf).filter(Boolean);
-      return new Set(steps).size > 1 ? { ...base, q: base.q || "Put these in order", kind: "order", steps: steps.slice(0, 9) } : look(steps);
+      return new Set(steps).size > 1 ? { ...base, q: base.q || "Put these in order", kind: "order", steps } : look(steps);
     }
     if (raw.choices == null && raw.pairs != null) {
       const both = (p) => (Array.isArray(p) ? [textOf(p[0]), textOf(p[1])] : p && typeof p === "object" ? [textOf(p.left ?? p.term ?? p.a ?? p.from), textOf(p.right ?? p.definition ?? p.b ?? p.to ?? p.match)] : ["", ""]);
       const all = (Array.isArray(raw.pairs) ? raw.pairs : raw.pairs && typeof raw.pairs === "object" ? Object.entries(raw.pairs) : []).map(both);
-      const good = all.filter((p) => p[0] && p[1]).slice(0, 8);
+      const good = all.filter((p) => p[0] && p[1]);
+      // A pair with one side missing cannot be matched; its other side is still shown.
+      const half = all.filter((p) => !(p[0] && p[1])).map((p) => p[0] || p[1]).filter(Boolean);
+      if (half.length && good.length > 1) base.blocks.push({ kind: "text", value: half.join("\n") });
       return good.length > 1 ? { ...base, q: base.q || "Match each pair", kind: "match", pairs: good } : look(all.flat().filter(Boolean));
     }
 
@@ -564,8 +584,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const wanted = flat(answer), found = wanted.map((a) => indexOf(texts, textOf(a) || (typeof a === "boolean" ? String(a) : "")));
       const numbered = wanted.map((a, i) => (typeof a === "number" && texts[a] != null ? a : found[i]));
       const right = [...new Set(numbered.map((i) => (i >= 0 && texts[i] ? choices.indexOf(texts[i]) : -1)))];
-      if (!asks || choices.length < 2 || !wanted.length || right.some((i) => i < 0 || i > 8)) return look(choices);
-      return { ...base, kind: Array.isArray(answer) ? "many" : "one", choices: choices.slice(0, 9), right };
+      if (!asks || choices.length < 2 || !wanted.length || right.some((i) => i < 0)) return look(choices);
+      return { ...base, kind: Array.isArray(answer) ? "many" : "one", choices, right };
     }
     const accept = flat(raw.accept != null ? raw.accept : answer).map(textOf).filter(Boolean);
     if (!asks || !accept.length) return look();
@@ -595,31 +615,15 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     return m[2] === "." && /^(januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|jahrhundert|person)(?!\p{L})/iu.test(rest) ? text : rest;
   };
 
-  // apto saves by topic. Without one of its own an item is named by what it tests, so different items stay apart.
+  // apto keeps these names as the student's topics: an item's own topic, else the card's. Never an answer or part of a question.
+  // A flashcard whose side is a short term is the exception, since there the name is the thing itself.
   const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
-  const firstWords = (s) => clean(str(s).replace(/```[\s\S]*?```/g, "").replace(/[{}^_`*]/g, "")).split(" ").slice(0, 6).join(" ").replace(/[\s.?!:,]+$/, "");
+  const term = (s) => {
+    const t = clean(str(s).replace(/[{}^_`*]/g, "")).replace(/[\s.!:,]+$/, "");
+    return t && t.split(" ").length <= 4 && !/\?|^(what|which|who|how|why|when|where|define|name|explain|list|is|are|does|do)\b/i.test(t) ? t : "";
+  };
   const nameItems = (items, cardTopic) => {
-    const own = items.map((item) => !!clean(item.topic) && !same(item.topic, cardTopic));
-    items.forEach((item, i) => {
-      if (own[i]) return;
-      let name = "";
-      if (item.kind === "order" || item.kind === "match") name = firstWords(item.q);
-      else if (item.kind === "flip") name = firstWords(item.front);
-      else {
-        const answer = clean(item.kind === "typed" ? item.accept[0] : item.right.map((n) => item.choices[n]).join(" and "));
-        // "True" or a bare number names nothing.
-        if (answer && answer.split(" ").length <= 4 && !/^(true|false|[-+]?[\d.,]+)$/i.test(answer)) name = answer;
-        else if (/^(true|false|[-+]?[\d.,]+)$/i.test(answer)) name = firstWords(item.q);
-      }
-      item.name = name || cardTopic;
-    });
-    // Two different items never share a made-up name while their questions differ.
-    const count = {};
-    items.forEach((item, i) => { if (!own[i]) count[item.name] = (count[item.name] || 0) + 1; });
-    items.forEach((item, i) => {
-      if (own[i]) item.name = item.topic;
-      else if (count[item.name] > 1) item.name = firstWords(item.q || item.front) || item.name;
-    });
+    for (const item of items) item.name = (item.kind === "flip" && term(item.front)) || clean(item.topic) || (item.kind === "flip" && term(item.back)) || cardTopic;
   };
 
   // ---------------------------------------------------------------- the order of the choices
@@ -663,18 +667,17 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     let seed = (Math.abs(Math.floor(Number(data.seed))) % 2147483646) + 1;
     const random = data.seed == null ? Math.random : () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     if (data.seed != null) for (let i = 0; i < 8; i++) random();
-    let rows = flat(data.items ?? data.questions ?? data.cards);
+    let rows = flat([data.items, data.questions, data.cards]).filter((x) => x != null);
     // A card written as one question, without the list around it.
     if (!rows.length && (data.q || data.question || data.front || data.choices)) rows = [{ ...data, draw: null, map: null, words: null }];
-    let number = 0;
     return rows.map((raw, i) => {
       let item = null;
       try {
         item = readItem(raw);
-        if (item && item.kind !== "look") {
-          number++;
-          item.q = unnumber(item.q, number);
-          if (item.front != null) item.front = unnumber(item.front, number);
+        if (item) {
+          // A number ChatGPT wrote that is the item's place in the list shows twice beside "n of N".
+          item.q = unnumber(item.q, i + 1);
+          if (item.front != null) item.front = unnumber(item.front, i + 1);
           if (item.kind === "order") item.mixed = mixed(item.steps, random);
           if (item.kind === "match") item.mixed = mixed(item.pairs.map((p) => p[1]), random);
           if (item.right && data.keepOrder !== true && !keepsOrder(item, raw)) { item.choiceText = item.choices; shuffle(item, random); delete item.choiceText; }
@@ -682,7 +685,16 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       } catch (error) { console.warn(error); }
       if (!item) console.warn("apto card: item " + (i + 1) + " left out, it has nothing to show");
       return item;
-    }).filter(Boolean);
+    }).filter(Boolean).flatMap((item) => (item.kind === "match" && item.pairs.length > 16 ? boards(item, random) : [item]));
+  };
+  // More pairs than fit one board go on even boards, each pair on exactly one.
+  const boards = (item, random) => {
+    const count = Math.ceil(item.pairs.length / 16), size = item.pairs.length / count;
+    return Array.from({ length: count }, (_, n) => {
+      const pairs = item.pairs.slice(Math.round(n * size), Math.round((n + 1) * size));
+      const rest = n ? { draw: null, map: null, words: null, live: false } : {};
+      return { ...item, ...rest, q: item.q + " (" + (n + 1) + " of " + count + ")", pairs, mixed: mixed(pairs.map((p) => p[1]), random) };
+    });
   };
 
   // ---------------------------------------------------------------- crossword layout: by code, so crossings always agree
@@ -769,13 +781,14 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
   // A word's topic when none was given: a word written in capitals is saved in normal case. A short one stays in capitals
   // only when the data writes it that way somewhere else ("DNA" in a clue).
   const readWords = (data) => {
-    const rows = list(data.words).filter(Boolean);
+    const rows = list(data.words).filter(Boolean).map((w) => (typeof w === "string" ? { word: w } : w.word == null ? { ...w, word: w.answer } : w));
     let elsewhere = "";
     try { elsewhere = JSON.stringify([data.topic, data.items, rows.map((w) => w.clue)]) || ""; } catch (error) { /* nothing to look in */ }
     return rows.map((w) => {
       const word = str(w.word).trim();
-      let topic = str(w.topic);
-      if (!topic) {
+      // A crossword answer is saved under the word itself.
+      let topic = "";
+      if (word) {
         const shouted = word === word.toUpperCase() && word !== word.toLowerCase();
         const kept = [...word].length <= 4 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
         topic = shouted && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
@@ -784,8 +797,83 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     }).filter((w) => w.a);
   };
 
+  const letter = (i) => (i >= 26 ? letter(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+
   // ---------------------------------------------------------------- the card
   let drawn = false, waiting;
+
+  // ---------- styles a drawing writes
+  // A page style reaches everything, so every rule a drawing brings is rewritten to match only inside its own area.
+  const selectors = (text) => {
+    const out = [""];
+    let depth = 0, quote = "";
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === "\\") { out[out.length - 1] += c + (text[++i] || ""); continue; }
+      if (quote) { if (c === quote) quote = ""; }
+      else if (c === '"' || c === "'") quote = c;
+      else if (c === "(" || c === "[") depth++;
+      else if (c === ")" || c === "]") depth--;
+      else if (c === "," && !depth) { out.push(""); continue; }
+      out[out.length - 1] += c;
+    }
+    return out;
+  };
+  // html, body, :root and #apto-card mean the drawing's area here, and keep an id's weight.
+  const inside = (selector, area) => {
+    const own = area + ":not(#_)";
+    const text = selector.trim()
+      .replace(/^(?:(?:html|body|:root|#apto-card)(?!(?!::)[\w\-.#[:])(\s*[>+~]\s*|\s+|$))+/i, (all, join) => own + join)
+      .replace(/#apto-card(?![\w-])/g, own);
+    const at = text.search(/::|:(?:before|after|first-line|first-letter)\b/);
+    let subject = at < 0 ? text : text.slice(0, at);
+    if (!subject || /[\s>+~]$/.test(subject)) subject += "*";
+    return subject + ":where(" + area + "," + area + " *)" + (at < 0 ? "" : text.slice(at));
+  };
+  const holdStyles = (root) => {
+    // The host's styles and apto's own were there first and stay as written.
+    const before = new Set(D.querySelectorAll("style")), from = new WeakMap(), done = new WeakSet();
+    let drawingIn = null, count = 0;
+    const areaOf = (box) => {
+      if (!box) return "[data-ap-draw]";
+      if (!box.dataset.apDraw) box.dataset.apDraw = String(++count);
+      return '[data-ap-draw="' + box.dataset.apDraw + '"]';
+    };
+    const rules = (parent, area) => {
+      for (let i = parent.cssRules.length - 1; i >= 0; i--) {
+        const rule = parent.cssRules[i];
+        if (rule.styleSheet !== undefined) parent.deleteRule(i);
+        else if (W.CSSStyleRule && rule instanceof W.CSSStyleRule) {
+          if (done.has(rule)) continue;
+          done.add(rule);
+          rule.selectorText = selectors(rule.selectorText).map((s) => inside(s, area)).join(",");
+          // A selector the browser would not take back must not stay page wide.
+          if (rule.selectorText.indexOf("data-ap-draw") < 0) parent.deleteRule(i);
+        } else if (rule.cssRules) rules(rule, area);
+      }
+    };
+    const hold = () => {
+      for (const style of D.querySelectorAll("style")) {
+        if (before.has(style) || !style.sheet) continue;
+        if (!from.has(style)) from.set(style, drawingIn);
+        const box = (root.contains(style) && style.closest(".draw,.pic")) || from.get(style);
+        try { rules(style.sheet, areaOf(box)); } catch (error) { style.sheet.disabled = true; }
+      }
+    };
+    if (W.MutationObserver) new W.MutationObserver(hold).observe(D.documentElement, { childList: true, subtree: true, characterData: true });
+    const Sheet = W.CSSStyleSheet && W.CSSStyleSheet.prototype;
+    if (Sheet) {
+      const insert = Sheet.insertRule;
+      Sheet.insertRule = function (...args) { const at = insert.apply(this, args); hold(); return at; };
+    }
+    // Styles added while a drawing runs belong to it; ones added later from outside its box may style any drawing.
+    return (box, run) => {
+      areaOf(box);
+      hold();
+      drawingIn = box;
+      try { run(); hold(); } finally { drawingIn = null; }
+    };
+  };
 
   const rootNow = () => {
     const root = D.getElementById("apto-card") || D.body.appendChild(D.createElement("div"));
@@ -801,6 +889,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     const root = rootNow();
     root.innerHTML = "";
     el(root, "style").textContent = CSS;
+    const styled = holdStyles(root);
 
     // Header: the mark left, the light and dark switch right.
     const head = el(root, "div", "head");
@@ -882,8 +971,15 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const right = [], missed = [];
       for (const [topic, ok] of results) (ok ? right : missed).push(clean(topic) || clean(data.topic) || "item");
       const score = right.length + "/" + results.length;
-      const line = "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (clean(data.topic) || "study") + " | " + score +
-        " | missed: " + missed.join("; ") + " | right: " + right.join("; ") + " | attempt: " + (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      const stamp = (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      const write = (most) => {
+        const names = (all) => all.map((t) => t.slice(0, most).trim()).join("; ");
+        return "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (clean(data.topic) || "study") + " | " + score +
+          " | missed: " + names(missed) + " | right: " + names(right) + " | attempt: " + stamp;
+      };
+      // apto reads at most 8000 characters: a very long line shortens its names and keeps every one of them.
+      let most = 80, line = write(most);
+      while (line.length > 8000 && most > 8) line = write((most -= 8));
       top.hidden = true;
       bar.hidden = true;
       main.innerHTML = end.innerHTML = "";
@@ -961,7 +1057,12 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       return api;
     };
     // A canvas the drawing made itself is scaled down, in proportion, when it is taller than the card should be.
-    const fit = (box) => box.querySelectorAll("canvas:not(.own)").forEach((c) => {
+    // What a drawing places out of the flow or too wide still has to be reachable inside its area.
+    const grow = (box) => {
+      if (box.scrollHeight > box.clientHeight + 1) box.style.minHeight = box.scrollHeight + "px";
+      if (box.scrollWidth > box.clientWidth + 1) box.style.overflowX = "auto";
+    };
+    const fit = (box) => (grow(box), box.querySelectorAll("canvas:not(.own)")).forEach((c) => {
       const cap = root.clientWidth <= 520 ? 300 : 380;
       if (c.closest(".stage") || c.offsetHeight <= cap) return;
       c.style.width = (c.offsetWidth * cap) / c.offsetHeight + "px";
@@ -969,7 +1070,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       c.style.margin = "0 auto";
     });
     const freeDraw = (fn, box) => {
-      safe(fn, box, apiFor(box));
+      styled(box, () => safe(fn, box, apiFor(box)));
       fit(box);
       setTimeout(() => fit(box), 100);
       sizeWatchers.push(() => fit(box));
@@ -980,9 +1081,22 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     // ---------- concept map, top to bottom
     const drawMap = (map, part) => {
       const nodes = new Map();
-      for (const n of list(map && map.nodes)) if (n && n.id != null && !nodes.has(str(n.id))) nodes.set(str(n.id), { label: str(n.label || n.id), note: str(n.note), out: [], layer: 0 });
+      const add = (id, label, note) => nodes.set(id, { label, note, out: [], layer: 0 });
+      // Every box written is drawn: one without an id goes by its label, a second one with the same id gets its own.
+      list(map && map.nodes).forEach((n) => {
+        if (n == null) return;
+        const node = typeof n === "object" ? n : { id: n };
+        const label = str(node.label || node.id);
+        let id = str(node.id != null ? node.id : label);
+        if (!id) return;
+        while (nodes.has(id)) id += " ";
+        add(id, label || id, str(node.note));
+      });
+      const written = list(map && map.edges).map((e) => (Array.isArray(e) ? { from: e[0], to: e[1], label: e[2] } : e)).filter((e) => e && str(e.from) && str(e.to));
+      // An arrow that names a box nobody listed gets the box.
+      for (const e of written) for (const id of [str(e.from), str(e.to)]) if (!nodes.has(id)) add(id, id, "");
       if (!nodes.size) return;
-      const edges = list(map.edges).filter((e) => e && nodes.has(str(e.from)) && nodes.has(str(e.to)) && str(e.from) !== str(e.to));
+      const edges = written.filter((e) => str(e.from) !== str(e.to));
       for (const e of edges) nodes.get(str(e.from)).out.push(str(e.to));
       // Depth first: an edge back to an ancestor is ignored for layering, so a cycle cannot loop.
       const state = {}, order = [], down = [];
@@ -1012,6 +1126,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const layers = [];
       for (const [id, n] of nodes) (layers[n.layer] || (layers[n.layer] = [])).push(id);
       const at = {};
+      const rest = el(part, "div", "meta");
       const about = el(part, "div", "about");
       about.hidden = true;
       let open = null;
@@ -1044,6 +1159,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         lines.setAttribute("width", base.width);
         lines.setAttribute("height", base.height);
         tags.splice(0).forEach((t) => t.remove());
+        // Arrow words with no clear spot are listed under the map, so none is only reachable by a tap.
+        const unplaced = written.filter((e) => str(e.from) === str(e.to));
         const rects = new Map([...nodes.keys()].map((id) => [id, at[id].b.getBoundingClientRect()]));
         const drawn_ = edges.map((e) => ({ e, from: str(e.from), to: str(e.to), down: rects.get(str(e.to)).top >= rects.get(str(e.from)).bottom }));
         // Several arrows at one box each get their own point on its edge, in the order of the boxes they come from or go to.
@@ -1083,13 +1200,14 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
               && !taken.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom)
               && !drawn_.some((o) => o !== d && o.points.some(([ox, oy]) => ox > box.left - 2 && ox < box.right + 2 && oy > box.top - 2 && oy < box.bottom + 2));
           });
-          if (!spot) { tag.remove(); continue; }
+          if (!spot) { tag.remove(); unplaced.push(d.e); continue; }
           const x = Math.max(half, Math.min(base.width - half, spot[0]));
           tag.style.left = x + "px";
           tag.style.top = spot[1] + "px";
           taken.push({ left: x - half, right: x + half, top: spot[1] - tall, bottom: spot[1] + tall });
           tags.push(tag);
         }
+        rest.innerHTML = unplaced.filter((e) => str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("");
         lines.innerHTML = '<g fill="none" style="stroke:var(--ap-mu)" stroke-width="1.2">' + paths + "</g>";
       };
       sizeWatchers.push(connect);
@@ -1099,7 +1217,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 
     // ---------- crossword
     const items = prepare(data);
-    const asked = items.filter((item) => item.kind !== "look");
+    // A words item is a question of its own, though its words are scored one by one.
+    const asked = items.filter((item) => item.kind !== "look" || item.words);
     safe(nameItems, asked, str(data.topic));
     const drawWords = (source, part, inline) => {
       const rows = readWords(source);
@@ -1205,10 +1324,10 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       if (finishButton) offerFinish(collectors.length ? "Finish" : "Finish now");
       // An explore step's picture stays above the questions that follow, until one brings its own.
       const pictured = item.live || !!item.svg;
-      if (pictured) held = item.kind === "look" ? item : null;
+      if (pictured) held = item.kind === "look" && !item.words ? item : null;
       else if (held) pictureOf(held, main);
       const box = el(main, "div", "in");
-      const count = item.kind === "look" ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
+      const count = !asked.includes(item) ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
       // A words item may be named after one of its words; the heading must not give it away.
       const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
       const meta = [fmt(heading), count].filter(Boolean).join(" · ");
@@ -1243,11 +1362,11 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         const choices = item.choices.length ? el(box, "div", "opts") : null;
         let told = false;
         const tell = () => { if (!told) explain(""); told = true; };
-        const picks = item.choices.map((choice, i) => button(choices, '<span class="key">' + "ABCDEFGHI"[i] + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
+        const picks = item.choices.map((choice, i) => button(choices, '<span class="key">' + letter(i) + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
         picks.forEach((b) => { b.onclick = () => { picks.forEach((o) => o.setAttribute("aria-pressed", String(o === b))); tell(); }; });
         if (!choices) tell();
         keys = { pick: (n) => picks[n], enter: null };
-        setProgress((at + 1) / items.length);
+        if (!item.words) setProgress((at + 1) / items.length);
         onward();
         hint();
         return;
@@ -1274,9 +1393,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       el(box, "p", "q", fmt(item.q));
       own_();
       if (item.kind === "typed") {
-        if (item.form) el(box, "p", "meta", fmt(item.form));
         const row = el(box, "div", "type"), input = el(row, "input");
-        input.setAttribute("aria-label", "Your answer");
+        input.setAttribute("aria-label", item.form || "Your answer");
         input.placeholder = item.form || "Your answer";
         input.autocomplete = "off";
         if (item.unit) el(row, "span", "tag", fmt(item.unit));
@@ -1420,7 +1538,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       let answered = false;
       if (many) el(box, "p", "meta", "Choose every answer that applies.");
       const options = el(box, "div", "opts");
-      const buttons = item.choices.map((choice, i) => button(options, '<span class="key">' + "ABCDEFGHI"[i] + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
+      const buttons = item.choices.map((choice, i) => button(options, '<span class="key">' + letter(i) + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
       const grade = () => {
         if (answered) return;
         answered = true;
@@ -1462,7 +1580,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       if (k === "enter") {
         if (tag === "BUTTON") return;
         b = keys.enter || act.querySelector(".go");
-      } else if (/^[1-9a-i]$/.test(k)) b = keys.pick(k > "9" ? k.charCodeAt(0) - 97 : Number(k) - 1);
+      } else if (/^[1-9a-z]$/.test(k)) b = keys.pick(k > "9" ? k.charCodeAt(0) - 97 : Number(k) - 1);
       if (b) { e.preventDefault(); b.click(); }
     });
 
