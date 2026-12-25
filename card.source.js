@@ -1478,6 +1478,20 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       return out;
     };
     const MEETING = /equilibri|intersect|\bcross(es|ing)?\b|\bmeet(s|ing)?\b|break[\s-]?even/i;
+    // A formula of the sliders alone may be written (v) or, like a line, (x, v). One that cannot do without x has no row here.
+    const NEEDS_X = {};
+    const ofSliders = (f) => {
+      const fn = formula(f, ["v"]);
+      if (!fn) return null;
+      const two = fn.length === 2, namesX = /^[^=>{]*\bx\b/.test(typeof f === "function" || /=>|function/.test(str(f)) ? String(fn) : "") || (!/=>|function/.test(String(f)) && /\bx\b/.test(str(f)));
+      return (v) => {
+        let used = false, out, failed = false;
+        const x = { valueOf: () => ((used = true), NaN), toString: () => ((used = true), "") };
+        try { out = two ? fn(x, v) : fn(v); } catch (error) { failed = true; }
+        const bad = failed || (typeof out !== "string" && ![].concat(out).every((n) => n !== x && Number.isFinite(Number(n))));
+        return used || (bad && !two && namesX) || [].concat(out).includes(x) ? NEEDS_X : out;
+      };
+    };
     const drawGraph = (spec, part) => {
       const box = el(part, "div", "graph");
       const xName = str(spec.x) || "x", yName = str(spec.y) || "y";
@@ -1514,9 +1528,9 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       const plot = el(box, "div", "plot");
       el(box, "p", "meta xname", fmt(xName));
       const legend = el(box, "div", "legend meta"), read = el(box, "div", "read");
-      const points = list(spec.points).map((p) => ({ label: str(p && p.label), at: p && (typeof p.at === "function" ? p.at : Array.isArray(p.at) ? () => p.at : formula(p.at, ["v"])) })).filter((p) => p.at);
-      const values = list(spec.values).map((r) => ({ label: str(r && r.label), f: r && formula(r.f, ["v"]) })).filter((r) => r.f);
-      const note = typeof spec.note === "function" ? spec.note : () => spec.note;
+      const points = list(spec.points).map((p) => ({ label: str(p && p.label), at: p && (Array.isArray(p.at) ? () => p.at : ofSliders(p.at)) })).filter((p) => p.at);
+      const values = list(spec.values).map((r) => ({ label: str(r && r.label), f: r && ofSliders(r.f) })).filter((r) => r.f);
+      const note = typeof spec.note === "function" ? ofSliders(spec.note) : () => spec.note;
       const clip = "g" + Math.random().toString(36).slice(2);
       const render = () => {
         const width = plot.clientWidth;
@@ -1561,7 +1575,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         const area = spec.area;
         if (area && lines.length) {
           const i = Math.max(0, lines.findIndex((l) => l.label === str(area.under)));
-          const end = (side, or) => { const f = formula(side, ["v"]), got = f ? valueOf(f, v) : NaN; return Number.isNaN(got) ? or : Math.max(x0, Math.min(x1, got)); };
+          const end = (side, or) => { const f = ofSliders(side), got = f ? valueOf(f, v) : NaN; return Number.isNaN(got) ? or : Math.max(x0, Math.min(x1, got)); };
           const a = end(area.from, x0), b = end(area.to, x1), base = Math.max(y0, Math.min(y1, 0));
           for (const run of trace(lines[i].f, Math.min(a, b), Math.max(a, b))) shade += '<path d="' + path(run) + "L" + xy(run[run.length - 1][0], base) + "L" + xy(run[0][0], base) + 'Z" style="fill:var(--ap-acc);opacity:.18"/>';
         }
@@ -1596,6 +1610,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
           }
           let at = null;
           try { at = p.at(v); } catch (error) { /* left out below */ }
+          if (at === NEEDS_X) continue;
           const x = Number(at && at[0]), y = Number(at && at[1]);
           if (seen(x, y)) dots.push({ x, y, label: p.label });
           else if (p.label) says.push(fmt(p.label) + ": outside the graph");
@@ -1632,8 +1647,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
           const spots = [0.96, 0.84, 0.7, 0.56, 0.42, 0.28, 0.14, 0.03].flatMap((f) => { const p = pts[Math.round(f * (pts.length - 1))]; return p ? [[p[0], p[1], -1], [p[0], p[1], 1]] : []; });
           if (!place(l.label, spots, i)) listed(i, pts.length ? l.label : l.label + ": outside the graph");
         });
-        for (const r of values) { const y = valueOf(r.f, v); says.push(fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
-        safe(() => { const t = str(note(v)); if (t) says.push(fmt(t)); });
+        for (const r of values) { if (r.f(v) === NEEDS_X) continue; const y = valueOf(r.f, v); says.push(fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
+        safe(() => { const got = note(v), t = got === NEEDS_X ? "" : str(got); if (t) says.push(fmt(t)); });
         read.innerHTML = says.map((t) => "<p>" + t + "</p>").join("");
       };
       if (!lines.length || !lines.some((l) => { for (let i = 0; i <= 50; i++) if (!Number.isNaN(valueOf(l.f, x0 + ((x1 - x0) * i) / 50, v))) return true; return false; })) {
@@ -2104,11 +2119,21 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
     }
     return out;
   };
+  // A bare name that stands for nothing ({activity,topic}, kind:quiz) reads as missing. Only such names are declared, so
+  // Math, document and the code inside draw and f behave as ever.
   const evaluate = (text) => {
-    try {
-      const data = new Function("return (" + text + "\n)")();
-      return data && typeof data === "object" ? data : null;
-    } catch (error) { return null; }
+    const missing = [];
+    while (missing.length < 40) {
+      try {
+        const data = new Function((missing.length ? "var " + missing.join() + ";" : "") + "return (" + text + "\n)")();
+        return data && typeof data === "object" ? data : null;
+      } catch (error) {
+        const name = error && error.name === "ReferenceError" && (/^([\p{L}_$][\p{L}\p{N}_$]*) is not defined/u.exec(error.message) || /variable: ([\p{L}_$][\p{L}\p{N}_$]*)/u.exec(error.message));
+        if (!name || missing.includes(name[1])) return null;
+        missing.push(name[1]);
+      }
+    }
+    return null;
   };
   // Slips that leave no doubt about what was meant: the closing marks at the very end, a comma between two items, a line break in quotes.
   const repaired = (text) => {
@@ -2133,7 +2158,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
   };
   // Every item that reads on its own is kept; the rest is counted, never guessed.
   const salvage = (text) => {
-    const starts = /\{\s*["']?(q|question|prompt|front|type|words|pairs|order|map|graph|draw)["']?\s*:/g;
+    const starts = /\{\s*["']?(q|question|prompt|topic|choices|front|type|words|pairs|order|map|graph|draw)["']?\s*:/g;
     const items = [];
     let unread = 0, first = -1, found;
     while ((found = starts.exec(text))) {
