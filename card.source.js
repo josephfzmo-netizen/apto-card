@@ -121,15 +121,17 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 & .clues input{width:100%;margin:4px 0 8px;text-transform:uppercase}
 & input.ok{border:2px solid var(--ap-acc)}
 & input.no{border:2px dashed var(--ap-ink);text-decoration:line-through}
-& .map{position:relative}
-& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-& .row{position:relative;display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:12px;margin-top:52px}
-& .wide .row{margin-top:38px}
-& .row:first-of-type{margin-top:0}
-& .node,& .node:hover{position:relative;z-index:1;border-radius:12px;background:var(--ap-card);min-width:88px;max-width:190px;padding:10px 14px;text-align:center}
-& .wide .node,& .wide .node:hover{min-width:150px;max-width:230px}
-& .node[aria-pressed=true]{border:2px solid var(--ap-acc)}
-& .edge{width:max-content;max-width:150px;position:absolute;z-index:2;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-mu);border-radius:6px;padding:0 6px;font-size:12px;line-height:16px;max-width:130px;text-align:center}
+& .map{position:relative;overflow-x:auto;overflow-y:hidden}
+& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:none;stroke:var(--ap-mu);stroke-width:1.2;stroke-linejoin:round}
+& .map svg .tip{fill:var(--ap-mu)}
+& .map svg g.on{stroke:var(--ap-ink)}
+& .map svg g.on .tip{fill:var(--ap-ink)}
+& .map.near :is(svg g,.edge,.node):not(.on){opacity:.25}
+div:where(&) .map button.node:is(*,:hover){position:absolute;left:0;top:0;width:max-content;border-radius:12px;background:var(--ap-card);font-size:14px;line-height:18px;padding:9px 12px;text-align:center;overflow-wrap:break-word}
+div:where(&) .map button.main:is(*,:hover){border-color:var(--ap-acc)}
+div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-acc)}
+& .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:var(--ap-bg);color:var(--ap-mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}
+& .edge.on{color:var(--ap-ink)}
 & .graph{margin:0 0 14px}
 & .plot{position:relative}
 & .plot svg{display:block}
@@ -997,6 +999,300 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 
   const letter = (i) => (i >= 26 ? letter(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
 
+  // ---------------------------------------------------------------- concept map layout
+  // Layers top to bottom. Every link owns a lane: a point in each layer it passes, one of them holding its words, so no
+  // line can run behind a box or through another link's words.
+  const GAP = (a, b) => (a.id != null && b.id != null ? 10 : 6);
+  const sep = (a, b) => (a.w + b.w) / 2 + GAP(a, b);
+  const room = (rank) => rank.reduce((sum, n, i) => sum + n.w + (i ? GAP(rank[i - 1], n) : 0), 0);
+  // ids: every box. links: {from, to, up} with up true for a link that closes a loop. size(id) and words(link) measure.
+  const layered = (ids, links, size, words, width) => {
+    const down = links.map((l) => (l.up ? [l.to, l.from] : [l.from, l.to]));
+    const min = new Map(ids.map((id) => [id, 0]));
+    const layering = () => {
+      const layer = new Map(min);
+      for (let pass = 0, moved = true; moved && pass <= ids.length; pass++) {
+        moved = false;
+        for (const [a, b] of down) if (layer.get(b) < layer.get(a) + 1) { layer.set(b, layer.get(a) + 1); moved = true; }
+      }
+      // A box nothing points to sits just above what it points to.
+      for (const id of ids) {
+        const below = down.filter((e) => e[0] === id).map((e) => layer.get(e[1]));
+        if (below.length && !down.some((e) => e[1] === id)) layer.set(id, Math.max(min.get(id), Math.min(...below) - 1));
+      }
+      return layer;
+    };
+    const build = (layer) => {
+      const ranks = [], put = (r, n) => ((ranks[r] || (ranks[r] = [])).push(n), n);
+      const at = new Map(ids.map((id) => [id, put(2 * layer.get(id), { id, ...size(id), up: [], under: [] })]));
+      const chains = links.map((link, i) => {
+        const [a, b] = down[i], top = 2 * layer.get(a), end = 2 * layer.get(b), box = link.label && words(link);
+        // The words sit by whichever end has fewer links, so it is clear whose they are.
+        const near = down.filter((e) => e[0] === a).length > down.filter((e) => e[1] === b).length ? end - 1 : top + 1;
+        const chain = [at.get(a)];
+        chain.link = link;
+        for (let r = top + 1; r < end; r++) chain.push(put(r, box && r === near ? { w: box.w, h: box.h, link, up: [], under: [] } : { w: 4, h: 0, up: [], under: [] }));
+        chain.push(at.get(b));
+        for (let k = 1; k < chain.length; k++) { chain[k - 1].under.push(chain[k]); chain[k].up.push(chain[k - 1]); }
+        return chain;
+      });
+      for (let r = 0; r < ranks.length; r++) if (!ranks[r]) ranks[r] = [];
+      return { ranks, at, chains };
+    };
+    // A layer too wide for the card drops every second box one layer down.
+    let layer = layering(), graph = build(layer);
+    for (let pass = 0; pass < 24; pass++) {
+      order(graph.ranks);
+      const wide = graph.ranks.findIndex((rank) => room(rank) > width);
+      if (wide < 0) break;
+      const row = [wide, wide + 1, wide - 1].filter((r) => r >= 0 && r % 2 === 0 && graph.ranks[r]).map((r) => graph.ranks[r].filter((n) => n.id != null)).find((boxes) => boxes.length > 1);
+      if (!row) break;
+      row.forEach((n, i) => { if (i % 2) min.set(n.id, layer.get(n.id) + 1); });
+      layer = layering();
+      graph = build(layer);
+    }
+    return graph;
+  };
+  const crossings = (ranks, from = 0, to = ranks.length - 1) => {
+    let total = 0;
+    for (let r = Math.max(0, from); r < Math.min(to, ranks.length - 1); r++) {
+      const place = new Map(ranks[r + 1].map((n, i) => [n, i])), seen = [];
+      for (const n of ranks[r]) {
+        const mine = n.under.map((m) => place.get(m));
+        for (const i of mine) total += seen.filter((j) => j > i).length;
+        seen.push(...mine);
+      }
+    }
+    return total;
+  };
+  // Barycentre sweeps and swaps of neighbours, from several starting orders; the order with the fewest crossings is kept.
+  // The larger the map, the fewer starts, so a huge one still draws at once.
+  const order = (ranks) => {
+    let seed = 7, best, fewest = Infinity;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const size = ranks.reduce((sum, rank) => sum + rank.length, 0);
+    for (let start = 0; start < Math.max(1, Math.min(24, Math.floor(1200 / size))) && fewest > 0; start++) {
+      if (start) for (const rank of ranks) for (let i = rank.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rank[i], rank[j]] = [rank[j], rank[i]]; }
+      for (let pass = 0; pass < (size > 200 ? 4 : 10); pass++) {
+        const downward = !(pass % 2);
+        for (let k = 1; k < ranks.length; k++) {
+          const r = downward ? k : ranks.length - 1 - k;
+          const place = new Map(ranks[downward ? r - 1 : r + 1].map((n, i) => [n, i]));
+          ranks[r].map((n, i) => {
+            const near = downward ? n.up : n.under;
+            return [near.length ? near.reduce((sum, m) => sum + place.get(m), 0) / near.length : i, i, n];
+          }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((x, i) => (ranks[r][i] = x[2]));
+        }
+        ranks.forEach((rank, r) => {
+          let count = crossings(ranks, r - 1, r + 1);
+          for (let i = 0; i + 1 < rank.length && count; i++) {
+            [rank[i], rank[i + 1]] = [rank[i + 1], rank[i]];
+            const next = crossings(ranks, r - 1, r + 1);
+            if (next < count) count = next;
+            else [rank[i], rank[i + 1]] = [rank[i + 1], rank[i]];
+          }
+        });
+        const count = crossings(ranks);
+        if (count < fewest) { fewest = count; best = ranks.map((rank) => rank.slice()); }
+      }
+    }
+    if (best) best.forEach((rank, r) => ranks[r].splice(0, rank.length, ...rank));
+  };
+  // Boxes and lanes joined into one block share one x, which is what makes a line exactly straight.
+  const columns = (ranks, groups) => {
+    for (const rank of ranks) rank.forEach((n, i) => { n.block = { nodes: [n], after: [] }; n.prev = rank[i - 1]; n.next = rank[i + 1]; });
+    // A join that would put a block on both sides of another is refused.
+    const reaches = (a, b) => {
+      const seen = new Set([a]), todo = [a];
+      while (todo.length) for (const n of todo.pop().nodes) if (n.next) {
+        const to = n.next.block;
+        if (to === b) return true;
+        if (!seen.has(to)) seen.add(to), todo.push(to);
+      }
+      return false;
+    };
+    const join = (m, n) => {
+      const a = m.block, b = n.block;
+      if (a === b || reaches(a, b) || reaches(b, a)) return;
+      for (const node of b.nodes) { node.block = a; a.nodes.push(node); }
+    };
+    for (const group of groups) for (let k = 1; k < group.length; k++) join(group[k - 1], group[k]);
+    // Left to right order of the blocks, and the least distance between their centres.
+    const blocks = [...new Set([].concat(...ranks).map((n) => n.block))];
+    for (const b of blocks) { b.half = Math.max(...b.nodes.map((n) => n.w / 2)); b.before = 0; }
+    for (const rank of ranks) for (let i = 1; i < rank.length; i++) {
+      rank[i - 1].block.after.push([rank[i].block, sep(rank[i - 1], rank[i])]);
+      rank[i].block.before++;
+    }
+    const sorted = blocks.filter((b) => !b.before);
+    for (const b of sorted) for (const [to] of b.after) if (!--to.before) sorted.push(to);
+    let need = 0;
+    for (const b of sorted) b.low = b.half;
+    for (const b of sorted) {
+      for (const [to, d] of b.after) to.low = Math.max(to.low, b.low + d);
+      need = Math.max(need, b.low + b.half);
+    }
+    return { sorted, need };
+  };
+  // x for every box and lane, then the points of every link.
+  const placed = ({ ranks, chains }, card) => {
+    // Straight chains first, then each lane step by step; a column the card has no room for is left out.
+    const groups = [];
+    for (const group of [...chains.filter((c) => c.link.straight), ...[].concat(...chains.map((c) => c.slice(2, -1).map((n, k) => [c[k + 1], n])))].slice(0, 150))
+      if (columns(ranks, [...groups, group]).need <= card) groups.push(group);
+    const cols = columns(ranks, groups), { sorted } = cols, width = Math.max(card, cols.need);
+    for (const b of sorted) b.high = width - b.half;
+    for (let i = sorted.length - 1; i >= 0; i--) for (const [to, d] of sorted[i].after) sorted[i].high = Math.min(sorted[i].high, to.high - d);
+    for (const b of sorted) b.x = (b.low + b.high) / 2;
+    // How far a box or lane may go without touching the one beside it.
+    const leftmost = (n) => (n.prev ? n.prev.x + sep(n.prev, n) : n.w / 2);
+    const rightmost = (n) => (n.next ? n.next.x - sep(n, n.next) : width - n.w / 2);
+    // What each would like: a parent the middle of its children, a lane the middle of its two ends.
+    const nodes = [].concat(...ranks);
+    for (const n of nodes) { n.near = []; n.kids = []; n.pull = 0.3; }
+    for (const c of chains) {
+      const first = c[0], last = c[c.length - 1];
+      for (let k = 1; k + 1 < c.length; k++) c[k].near.push(first, last);
+      first.near.push(c[1]);
+      last.near.push(c[c.length - 2]);
+      if (!c.link.up) first.kids.push(last);
+    }
+    for (const n of nodes) if (n.id != null) n.pull = n.kids.length > 1 ? 4 : 1;
+    const want = (n) => {
+      const of = n.kids.length > 1 ? n.kids : n.near;
+      if (!of.length) return n.block.x;
+      const xs = of.map((m) => m.block.x);
+      return n.kids.length > 1 ? (Math.min(...xs) + Math.max(...xs)) / 2 : xs.reduce((a, b) => a + b, 0) / xs.length;
+    };
+    const within = (b, x) => Math.max(b.low, Math.min(b.high, x));
+    for (let pass = 0; pass < 400; pass++) {
+      for (const b of sorted) b.x += 0.5 * (b.nodes.reduce((sum, n) => sum + want(n) * n.pull, 0) / b.nodes.reduce((sum, n) => sum + n.pull, 0) - b.x);
+      // Neighbours that got too close part by the same amount.
+      for (let sweep = 0; sweep < 6; sweep++) for (const b of sorted) {
+        b.x = within(b, b.x);
+        for (const [to, d] of b.after) {
+          const over = b.x + d - to.x;
+          if (over > 0) { b.x -= over / 2; to.x += over / 2; }
+        }
+      }
+    }
+    for (const b of sorted) {
+      b.x = within(b, b.x);
+      for (const [to, d] of b.after) to.x = Math.max(to.x, b.x + d);
+    }
+    for (const n of nodes) n.x = n.block.x;
+    // A parent alone in its column goes exactly over the middle of its children, as far as its neighbours let it.
+    for (const n of nodes) if (n.kids.length > 1 && n.block.nodes.length === 1) {
+      const xs = n.kids.map((m) => m.x);
+      n.x = Math.max(leftmost(n), Math.min(rightmost(n), (Math.min(...xs) + Math.max(...xs)) / 2));
+    }
+    // Where each link leaves and reaches its boxes: straight down into its lane, or far enough aside to bend clearly.
+    for (const box of nodes) {
+      if (box.id == null) continue;
+      for (const end of [0, 1]) {
+        const mine = chains.filter((c) => c[end ? c.length - 1 : 0] === box).map((c) => ({ c, to: c[end ? c.length - 2 : 1].x })).sort((a, b) => a.to - b.to);
+        const low = box.x - box.w / 2 + 10, high = box.x + box.w / 2 - 10, step = Math.min(10, (high - low) / Math.max(1, mine.length - 1));
+        // Nearest to the wished places, in order and apart (pool adjacent violators); a straight one hardly moves.
+        const pools = [];
+        mine.forEach((m, i) => {
+          const held = m.to >= low - 0.5 && m.to <= high + 0.5, pull = held ? 100 : 1;
+          const at = held ? m.to : m.to > high ? Math.min(high, m.to - 15) : Math.max(low, m.to + 15);
+          let [sum, all, size] = [(at - i * step) * pull, pull, 1];
+          while (pools.length && pools[pools.length - 1][0] / pools[pools.length - 1][1] >= sum / all) {
+            const [a, b, c] = pools.pop();
+            sum += a;
+            all += b;
+            size += c;
+          }
+          pools.push([sum, all, size]);
+        });
+        let i = 0;
+        for (const [sum, all, size] of pools) for (let k = 0; k < size; k++, i++) mine[i].at = Math.max(low, Math.min(high - step * (mine.length - 1), sum / all)) + i * step;
+        for (const m of mine) (m.c.ports || (m.c.ports = []))[end] = m.at;
+      }
+    }
+    const xs = chains.map((c) => [c.ports[0], ...c.slice(1, -1).map((n) => n.x), c.ports[1]]);
+    // A step too small to read as a turn goes: one stretch moves onto the other, or else far enough off to be a bend.
+    const fits = (c, i, k, x) => {
+      const n = k ? c[Math.min(k, c.length - 1)] : c[0];
+      if (k && k < c.length - 1) return x >= leftmost(n) - 0.5 && x <= rightmost(n) + 0.5;
+      const end = k ? 1 : 0;
+      return Math.abs(x - n.x) <= n.w / 2 - 8 && chains.every((o, j) => j === i || (end ? o[o.length - 1] : o[0]) !== n || (Math.abs(o.ports[end] - x) >= 9 && o.ports[end] < x === o.ports[end] < c.ports[end]));
+    };
+    // Then any stretch of a link moves over where that leaves it fewer turns, and none too small to read as one.
+    const cost = (list) => list.slice(1).reduce((sum, x, k) => sum + (Math.abs(x - list[k]) < 0.5 ? 0 : Math.abs(x - list[k]) < 14 ? 9 : 1), 0);
+    for (let again = 0; again < 2; again++) chains.forEach((c, i) => {
+      const list = xs[i], end = list.length - 1;
+      for (let a = 0; a <= end; a++) for (let b = end; b >= a; b--)
+        for (const x of [...list, c[0].x, c[end].x].flatMap((v) => [v, v - 15, v + 15])) {
+          if (cost(list.map((v, k) => (k < a || k > b ? v : x))) >= cost(list) || !list.slice(a, b + 1).every((_, k) => fits(c, i, a + k, x))) continue;
+          for (let k = a; k <= b; k++) {
+            list[k] = x;
+            if (k && k < end) c[k].x = x;
+            else c.ports[k ? 1 : 0] = x;
+          }
+        }
+    });
+    // The whole drawing, not the lanes' room, sits in the middle.
+    const shown = nodes.filter((n) => n.id != null || n.link), ends = [].concat(...xs);
+    const shift = (width - Math.min(...shown.map((n) => n.x - n.w / 2), ...ends.map((x) => x - 4)) - Math.max(...shown.map((n) => n.x + n.w / 2), ...ends.map((x) => x + 4))) / 2;
+    for (const n of nodes) n.x += shift;
+    for (const list of xs) list.forEach((x, i) => (list[i] = x + shift));
+    // In each gap the sideways runs take their own height; the ones further along go higher, so they do not cross.
+    const jogs = ranks.map(() => []);
+    chains.forEach((c, i) => {
+      for (let k = 0; k + 1 < c.length; k++) {
+        const r = ranks.findIndex((rank) => rank.includes(c[k])), a = xs[i][k], b = xs[i][k + 1];
+        if (Math.abs(a - b) > 0.5) jogs[r].push({ i, k, a, b, lo: Math.min(a, b), hi: Math.max(a, b) });
+        else xs[i][k + 1] = a;
+      }
+    });
+    const tracks = {};
+    let y = 0;
+    ranks.forEach((rank, r) => {
+      const h = Math.max(0, ...rank.map((n) => n.h));
+      for (const n of rank) { n.y = y + (h - n.h) / 2; n.floor = y + h; n.top = y; }
+      y += h;
+      if (r + 1 === ranks.length) return;
+      const done = [];
+      let most = -1;
+      for (const j of jogs[r].sort((p, q) => (p.b > p.a ? 0 : 1) - (q.b > q.a ? 0 : 1) || (p.b > p.a ? q.a - p.a : p.a - q.a))) {
+        j.track = Math.max(-1, ...done.filter((d) => j.lo < d.hi + 6 && d.lo < j.hi + 6).map((d) => d.track)) + 1;
+        most = Math.max(most, j.track);
+        done.push(j);
+      }
+      // Where one run ends over the spot another starts from, it turns lower, so the two never lie on each other.
+      for (let again = 0; again < done.length; again++) for (const j of done) for (const d of done)
+        if (j !== d && Math.abs(j.a - d.b) < 4 && d.track <= j.track) most = Math.max(most, (d.track = j.track + 1));
+      // Room under the last run for the arrowhead.
+      const gap = most < 0 ? 16 : 22 + most * 9;
+      for (const j of done) tracks[j.i + "," + j.k] = y + 8 + j.track * 9;
+      y += gap;
+    });
+    const points = chains.map((c, i) => {
+      const out = [[xs[i][0], c[0].y + c[0].h]];
+      for (let k = 0; k + 1 < c.length; k++) {
+        const at = tracks[i + "," + k];
+        if (at != null) out.push([xs[i][k], at], [xs[i][k + 1], at]);
+      }
+      out.push([xs[i][xs[i].length - 1], c[c.length - 1].y]);
+      return out;
+    });
+    return { points, height: y, width };
+  };
+  // Straight runs with softly rounded corners.
+  const rounded = (p) => {
+    let d = "M" + p[0][0] + " " + p[0][1];
+    for (let i = 1; i + 1 < p.length; i++) {
+      const toward = (q) => {
+        const dx = q[0] - p[i][0], dy = q[1] - p[i][1], long = Math.hypot(dx, dy), r = Math.min(7, long / 2);
+        return long ? (p[i][0] + (dx / long) * r) + " " + (p[i][1] + (dy / long) * r) : p[i][0] + " " + p[i][1];
+      };
+      d += "L" + toward(p[i - 1]) + "Q" + p[i][0] + " " + p[i][1] + " " + toward(p[i + 1]);
+    }
+    return d + "L" + p[p.length - 1][0] + " " + p[p.length - 1][1];
+  };
+
   // ---------------------------------------------------------------- the card
   let drawn = false, waiting;
 
@@ -1335,118 +1631,112 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       for (const e of written) for (const id of [str(e.from), str(e.to)]) if (!nodes.has(id)) add(id, id, "");
       if (!nodes.size) return;
       const edges = written.filter((e) => str(e.from) !== str(e.to));
-      for (const e of edges) nodes.get(str(e.from)).out.push(str(e.to));
-      // Depth first: an edge back to an ancestor is ignored for layering, so a cycle cannot loop.
-      const state = {}, order = [], down = [];
+      // Depth first from the boxes nothing points to: a link back to a box still open closes a loop and is drawn upward.
+      const state = {}, up = new Set();
       const visit = (id) => {
         state[id] = 1;
-        for (const to of nodes.get(id).out) {
-          if (state[to] === 1) continue;
-          if (!state[to]) visit(to);
-          down.push([id, to]);
+        for (const e of edges) if (str(e.from) === id) {
+          if (state[str(e.to)] === 1) up.add(e);
+          else if (!state[str(e.to)]) visit(str(e.to));
         }
         state[id] = 2;
-        order.unshift(id);
       };
-      for (const id of nodes.keys()) if (!state[id]) visit(id);
-      for (const id of order) for (const [from, to] of down) if (from === id) nodes.get(to).layer = Math.max(nodes.get(to).layer, nodes.get(from).layer + 1);
-      // A box nothing points to sits just above what it points to, not at the very top with a long line.
-      const pointed = new Set(down.map((e) => e[1]));
-      for (const [id, n] of nodes) {
-        const below = down.filter((e) => e[0] === id).map((e) => nodes.get(e[1]).layer);
-        if (!pointed.has(id) && below.length) n.layer = Math.min(...below) - 1;
-      }
+      const pointed = new Set(edges.map((e) => str(e.to)));
+      const tops = [...nodes.keys()].filter((id) => !pointed.has(id));
+      // The first box written is the main idea as a rule, so a loop is broken where it comes back to it.
+      const first = nodes.keys().next().value;
+      for (const id of [first, ...tops, ...nodes.keys()]) if (!state[id]) visit(id);
+      // The main idea: the box at the top with the most under it.
+      const under = (id, seen) => { for (const e of edges) if (!up.has(e) && str(e.from) === id && !seen.has(str(e.to))) under(str(e.to), seen.add(str(e.to))); return seen.size; };
+      const roots = [...nodes.keys()].filter((id) => !edges.some((e) => !up.has(e) && str(e.to) === id));
+      const main = roots.includes(first) ? first : roots.map((id) => [under(id, new Set()), id]).sort((a, b) => b[0] - a[0])[0][1];
       const holder = el(part, "div", "map");
-      // A wide card gives the boxes more width and the rows less height.
-      if (part.clientWidth >= 620) holder.classList.add("wide");
       const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
       holder.appendChild(lines);
-      const layers = [];
-      for (const [id, n] of nodes) (layers[n.layer] || (layers[n.layer] = [])).push(id);
       const at = {};
       const rest = el(part, "div", "meta");
+      // A link from a box to itself has no line; its words are listed.
+      rest.innerHTML = written.filter((e) => str(e.from) === str(e.to) && str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("");
       const about = el(part, "div", "about");
       about.hidden = true;
       let open = null;
-      for (const ids of layers.filter(Boolean)) {
-        // Keep a box near its parents, so fewer lines cross.
-        const pull = (id) => { const xs = down.filter((e) => e[1] === id && at[e[0]]).map((e) => at[e[0]].i); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1e6; };
-        const row = el(holder, "div", "row");
-        ids.map((id) => [pull(id), id]).sort((a, b) => a[0] - b[0]).forEach(([, id], i) => {
-          const n = nodes.get(id);
-          const b = button(row, fmt(n.label), "node", () => {
-            if (open) open.setAttribute("aria-pressed", "false");
-            open = open === b ? null : b;
-            about.hidden = !open;
-            if (!open) return;
-            b.setAttribute("aria-pressed", "true");
-            const links = edges.filter((e) => str(e.from) === id || str(e.to) === id)
-              .map((e) => "<p class=meta>" + fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label || "leads to") + " " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
-            about.innerHTML = "<b>" + fmt(n.label) + "</b><p>" + fmt(n.note) + "</p>" + links;
-            about.className = "about in";
-          });
-          b.dataset.id = id;
-          b.setAttribute("aria-pressed", "false");
-          at[id] = { b, i };
+      // Pointing at a box brings out its own links and neighbours and quiets the rest.
+      let linked = [];
+      const bring = (id) => {
+        holder.classList.toggle("near", !!id);
+        const near = new Set([id]);
+        for (const d of linked) {
+          const on = str(d.e.from) === id || str(d.e.to) === id;
+          if (on) near.add(str(d.e.from)).add(str(d.e.to));
+          for (const shape of d.parts) shape.classList.toggle("on", on);
+        }
+        for (const key of nodes.keys()) at[key].classList.toggle("on", near.has(key));
+      };
+      const openId = () => (open ? open.dataset.id : null);
+      for (const [id, n] of nodes) {
+        const b = button(holder, fmt(n.label), "node" + (id === main ? " main" : ""), () => {
+          if (open) open.setAttribute("aria-pressed", "false");
+          open = open === b ? null : b;
+          about.hidden = !open;
+          bring(openId());
+          if (!open) return;
+          b.setAttribute("aria-pressed", "true");
+          const links = edges.filter((e) => str(e.from) === id || str(e.to) === id)
+            .map((e) => "<p class=meta>" + fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label || "leads to") + " " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
+          about.innerHTML = "<b>" + fmt(n.label) + "</b><p>" + fmt(n.note) + "</p>" + links;
+          about.className = "about in";
         });
+        b.dataset.id = id;
+        b.setAttribute("aria-pressed", "false");
+        b.onpointerenter = b.onfocus = () => bring(id);
+        b.onpointerleave = b.onblur = () => bring(openId());
+        at[id] = b;
       }
-      const tags = [];
+      const words = edges.map((e) => (str(e.label) ? el(holder, "span", "edge", fmt(e.label)) : null));
+      let laid = 0;
       const connect = () => {
-        const base = holder.getBoundingClientRect();
-        if (!base.width) return;
-        lines.setAttribute("width", base.width);
-        lines.setAttribute("height", base.height);
-        tags.splice(0).forEach((t) => t.remove());
-        // Arrow words with no clear spot are listed under the map, so none is only reachable by a tap.
-        const unplaced = written.filter((e) => str(e.from) === str(e.to));
-        const rects = new Map([...nodes.keys()].map((id) => [id, at[id].b.getBoundingClientRect()]));
-        const drawn_ = edges.map((e) => ({ e, from: str(e.from), to: str(e.to), down: rects.get(str(e.to)).top >= rects.get(str(e.from)).bottom }));
-        // Several arrows at one box each get their own point on its edge, in the order of the boxes they come from or go to.
-        const port = (edge, mine, other) => {
-          const side = mine === "to" ? edge.down : !edge.down;
-          const share = drawn_.filter((d) => d[mine] === edge[mine] && (mine === "to" ? d.down : !d.down) === side)
-            .sort((a, b) => rects.get(a[other]).left - rects.get(b[other]).left);
-          const r = rects.get(edge[mine]);
-          return r.left - base.left + r.width * (0.15 + 0.7 * (share.indexOf(edge) + 0.5) / share.length);
-        };
-        for (const d of drawn_) {
-          const a = rects.get(d.from), b = rects.get(d.to);
-          const x1 = port(d, "from", "to"), y1 = (d.down ? a.bottom : a.top) - base.top;
-          const x2 = port(d, "to", "from"), y2 = (d.down ? b.top : b.bottom) - base.top;
-          const mid = (y1 + y2) / 2;
-          Object.assign(d, { x2, y2, tip: d.down ? -6 : 6, path: "M" + x1 + " " + y1 + "C" + x1 + " " + mid + " " + x2 + " " + mid + " " + x2 + " " + y2 });
-          d.points = Array.from({ length: 41 }, (_, i) => {
-            const t = i / 40, u = 1 - t;
-            const x = u * u * u * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x2;
-            const y = u * u * u * y1 + 3 * u * u * t * mid + 3 * u * t * t * mid + t * t * t * y2;
-            return [x, y];
-          });
+        const width = holder.clientWidth;
+        if (!width || width === laid) return;
+        laid = width;
+        const narrow = width < 420;
+        const down = edges.filter((e) => !up.has(e));
+        // One child, one parent: that pair is drawn in one column.
+        const straight = (e) => !up.has(e) && down.filter((o) => str(o.from) === str(e.from)).length === 1 && down.filter((o) => str(o.to) === str(e.to)).length === 1;
+        const links = edges.map((e, i) => ({ from: str(e.from), to: str(e.to), up: up.has(e), straight: straight(e), label: words[i], i }));
+        const degree = (id) => Math.max(links.filter((l) => (l.up ? l.to : l.from) === id).length, links.filter((l) => (l.up ? l.from : l.to) === id).length);
+        // Measured as they will be drawn: words wrap, and nothing is ever made smaller.
+        const many = nodes.size > 1 ? (narrow ? 142 : 170) : width;
+        for (const [id] of nodes) {
+          at[id].style.maxWidth = Math.max(many, 24 + 14 * (degree(id) - 1)) + "px";
+          at[id].style.minWidth = Math.min(width, Math.max(narrow ? 72 : 96, 24 + 14 * (degree(id) - 1))) + "px";
         }
-        const paths = drawn_.map((d) => '<path data-end="' + Math.round(d.x2) + "," + Math.round(d.y2) + '" d="' + d.path + '"/><path d="M' + (d.x2 - 4) + " " + (d.y2 + d.tip) + "L" + d.x2 + " " + d.y2 + "L" + (d.x2 + 4) + " " + (d.y2 + d.tip) + '"/>').join("");
-        // An edge word sits on its own line, clear of boxes, other words and every other line; with no such spot it is left to the tap note.
-        const taken = [...rects.values()].map((r) => ({ left: r.left - base.left, right: r.right - base.left, top: r.top - base.top, bottom: r.bottom - base.top }));
-        for (const d of drawn_) {
-          if (!d.e.label) continue;
-          const tag = el(holder, "span", "edge", fmt(d.e.label));
-          const half = tag.offsetWidth / 2, tall = tag.offsetHeight / 2;
-          // On its line first, then just beside it.
-          const tries = [0, -half - 3, half + 3].flatMap((dx) => [20, 24, 16, 28, 12, 32, 8].map((i) => [d.points[i][0] + dx, d.points[i][1], d.points[i][0]]));
-          const spot = tries.find(([cx, y, px]) => {
-            const x = Math.max(half, Math.min(base.width - half, cx));
-            const box = { left: x - half, right: x + half, top: y - tall, bottom: y + tall };
-            return Math.abs(x - px) <= half + 4
-              && !taken.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom)
-              && !drawn_.some((o) => o !== d && o.points.some(([ox, oy]) => ox > box.left - 2 && ox < box.right + 2 && oy > box.top - 2 && oy < box.bottom + 2));
-          });
-          if (!spot) { tag.remove(); unplaced.push(d.e); continue; }
-          const x = Math.max(half, Math.min(base.width - half, spot[0]));
-          tag.style.left = x + "px";
-          tag.style.top = spot[1] + "px";
-          taken.push({ left: x - half, right: x + half, top: spot[1] - tall, bottom: spot[1] + tall });
-          tags.push(tag);
+        for (const w of words) if (w) w.style.maxWidth = (narrow ? 100 : 112) + "px";
+        const measure = (node) => ({ w: Math.ceil(node.offsetWidth), h: Math.ceil(node.offsetHeight) });
+        const ids = [...nodes.keys()];
+        const graph = layered(ids, links, (id) => measure(at[id]), (l) => measure(l.label), width);
+        // A map with more lanes than the card is wide scrolls sideways; its words stay full size.
+        const wide = Math.max(width, ...graph.ranks.map(room));
+        const out = placed(graph, wide);
+        lines.setAttribute("width", out.width);
+        lines.setAttribute("height", out.height);
+        holder.style.height = out.height + "px";
+        for (const [id, n] of graph.at) {
+          at[id].style.left = n.x - n.w / 2 + "px";
+          at[id].style.top = n.y + "px";
         }
-        rest.innerHTML = unplaced.filter((e) => str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("");
-        lines.innerHTML = '<g fill="none" style="stroke:var(--ap-mu)" stroke-width="1.2">' + paths + "</g>";
+        for (const rank of graph.ranks) for (const n of rank) if (n.link) {
+          n.link.label.style.left = n.x - n.w / 2 + "px";
+          n.link.label.style.top = n.y + "px";
+        }
+        let svg = "";
+        linked = links.map((l, i) => {
+          const p = out.points[i], tip = l.up ? p[0] : p[p.length - 1], by = l.up ? 7 : -7;
+          svg += '<g><path data-from="' + esc(l.from) + '" data-to="' + esc(l.to) + '" data-end="' + Math.round(tip[0]) + "," + Math.round(tip[1]) + '" d="' + rounded(p) + '"/><path class="tip" d="M' + (tip[0] - 4) + " " + (tip[1] + by) + "L" + tip[0] + " " + tip[1] + "L" + (tip[0] + 4) + " " + (tip[1] + by) + 'Z"/></g>';
+          return { e: edges[l.i] };
+        });
+        lines.innerHTML = svg;
+        linked.forEach((d, i) => (d.parts = [lines.children[i], words[i]].filter(Boolean)));
+        bring(openId());
       };
       sizeWatchers.push(connect);
       connect();
@@ -1623,7 +1913,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
           dots.map((d) => '<circle cx="' + px(d.x) + '" cy="' + py(d.y) + '" r="4.5" style="fill:var(--ap-ink);stroke:var(--ap-bg);stroke-width:2"/>').join("") + "</svg>";
         // Names go on their line where nothing else is; one with no free place is listed under the graph.
         const taken = dots.map((d) => [px(d.x) - 6, py(d.y) - 6, px(d.x) + 6, py(d.y) + 6]);
-        const drawn_ = traces.map((runs) => runs.flat().filter((p) => seen(p[0], p[1])).map((p) => [px(p[0]), py(p[1])]));
+        const linked = traces.map((runs) => runs.flat().filter((p) => seen(p[0], p[1])).map((p) => [px(p[0]), py(p[1])]));
         const place = (text, spots, own) => {
           const tag = el(plot, "span", "gl", fmt(text)), tw = tag.offsetWidth, th = tag.offsetHeight;
           // A spot is a point and a side: the name sits clear above or below it. First clear of every line, then over its own line only, so a name never sits on another line unless nothing else is free.
@@ -1631,7 +1921,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
             const cy = at + side * (th / 2 + 5);
             const l = Math.max(left + 1, Math.min(width - tw - 1, cx - tw / 2)), t = Math.max(0, Math.min(height - bottom - th, cy - th / 2));
             const hits = (o) => l < o[2] && o[0] < l + tw && t < o[3] && o[1] < t + th;
-            if (taken.some(hits) || (drawn_.some((pts, i) => clear > (i === own ? 1 : 0) && pts.some(([x, y]) => hits([x - 2, y - 2, x + 2, y + 2]))))) continue;
+            if (taken.some(hits) || (linked.some((pts, i) => clear > (i === own ? 1 : 0) && pts.some(([x, y]) => hits([x - 2, y - 2, x + 2, y + 2]))))) continue;
             tag.style.left = l + "px";
             tag.style.top = t + "px";
             taken.push([l, t, l + tw, t + th]);
@@ -1644,7 +1934,7 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         const listed = (i, text) => el(legend, "p", "", '<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" ' + stroke(i, 2.25) + "/></svg> " + fmt(text));
         for (const d of dots) if (d.label && !place(d.label, [[px(d.x), py(d.y), -1], [px(d.x), py(d.y), 1], [px(d.x) + 70, py(d.y), 0], [px(d.x) - 70, py(d.y), 0], [px(d.x) + 60, py(d.y), 1]])) says.push(fmt(d.label) + " at " + short(d.x) + ", " + short(d.y));
         lines.forEach((l, i) => {
-          const pts = drawn_[i];
+          const pts = linked[i];
           if (!l.label) return;
           const spots = [0.96, 0.84, 0.7, 0.56, 0.42, 0.28, 0.14, 0.03].flatMap((f) => { const p = pts[Math.round(f * (pts.length - 1))]; return p ? [[p[0], p[1], -1], [p[0], p[1], 1]] : []; });
           if (!place(l.label, spots, i)) listed(i, pts.length ? l.label : l.label + ": outside the graph");
