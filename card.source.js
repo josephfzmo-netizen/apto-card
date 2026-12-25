@@ -13,6 +13,43 @@
   const W = window, D = document;
 
   // ---------------------------------------------------------------- the look (palette from look.ts; type, radii and motion from apto Craft)
+  // A canvas does not read var() or currentColor. A colour named that way is looked up as it is set on a canvas of the
+  // card's; every other value, and every canvas of the page's own, passes through untouched.
+  const ink = { dark: false, known: new WeakMap() };
+  const VARIABLE = /var\(|currentcolor/i;
+  const colour = (canvas, value) => {
+    if (typeof value !== "string" || !VARIABLE.test(value) || !canvas) return value;
+    const inside = !!(canvas.closest && canvas.closest("#apto-card"));
+    // One not placed anywhere yet can only mean the card's own names.
+    if (!inside && (canvas.isConnected || !value.includes("--ap-"))) return value;
+    let known = ink.known.get(canvas);
+    if (!known || known.size > 200) ink.known.set(canvas, (known = new Map()));
+    let out = inside ? known.get(value) : undefined;
+    if (out === undefined) {
+      const style = W.getComputedStyle(canvas);
+      out = value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)|currentcolor/gi, (all, name, or) =>
+        (name ? style.getPropertyValue(name).trim() || PALETTE[ink.dark ? "dark" : "light"][name.replace("--ap-", "")] || or : style.color) || all);
+      if (inside) known.set(value, out);
+    }
+    return out;
+  };
+  const inkCanvases = () => {
+    const proto = W.CanvasRenderingContext2D && W.CanvasRenderingContext2D.prototype;
+    if (!proto) return;
+    for (const key of ["fillStyle", "strokeStyle", "shadowColor"]) {
+      const own = Object.getOwnPropertyDescriptor(proto, key);
+      Object.defineProperty(proto, key, { ...own, set(value) { own.set.call(this, colour(this.canvas, value)); } });
+    }
+    for (const make of ["createLinearGradient", "createRadialGradient", "createConicGradient"]) {
+      const create = proto[make];
+      if (create) proto[make] = function (...args) {
+        const canvas = this.canvas, gradient = create.apply(this, args), stop = gradient.addColorStop;
+        gradient.addColorStop = (at, value) => stop.call(gradient, at, colour(canvas, value));
+        return gradient;
+      };
+    }
+  };
+  inkCanvases();
   const PALETTE = {
     light: { bg: "#ffffff", card: "#f6f4ff", ink: "#1a1a2e", mu: "#55556b", line: "#d6d0fb", track: "#e7e3fd", acc: "#6a4cf0", on: "#ffffff", logo: "#5b3fe0" },
     // Dark text on the light violet: white on it would not reach 4.5 to 1.
@@ -237,14 +274,20 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         camera.updateProjectionMatrix();
       };
       // A label is page text laid over the model: it always faces the student, follows the theme and stays sharp.
+      // The same name again (whatever its case, spaces or plural s) adds a place for the one tag, not a second tag.
       const label = (text, position) => {
-        const tag = el(wrap, "span", "l3", fmt(text));
+        const key = String(fmt(text)).toLowerCase().replace(/\s+/g, "").replace(/s$/, "");
+        const first = key && labels.find((l) => l.key === key && l.element.isConnected);
+        const tag = first ? first.element : el(wrap, "span", "l3", fmt(text));
         const object = position && position.isObject3D ? position : null;
         const point = new THREE.Vector3();
         if (Array.isArray(position)) point.fromArray(position);
         else if (position && !object) point.copy(position);
-        const entry = { element: tag, object, position: point };
-        labels.push(entry);
+        const entry = { element: tag, object, position: point, key };
+        if (!first) {
+          entry.copies = [entry];
+          labels.push(entry);
+        } else if (first.copies.length < 60) first.copies.push(entry);
         return entry;
       };
       // Up to three names sit on their parts. More than that pile up, so they stand in a column at each side with a thin line
@@ -298,9 +341,18 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         renderer.render(scene, camera);
         const width = wrap.clientWidth, height = canvas.clientHeight;
         const at = [], depth = [];
+        const put = (c) => (c.object ? c.object.getWorldPosition(world) : root.localToWorld(world.copy(c.position)));
         for (const l of labels) {
-          if (l.object) l.object.getWorldPosition(world);
-          else root.localToWorld(world.copy(l.position));
+          // Of several places, the name keeps its own until another is clearly nearer the student.
+          let best = l.on || l;
+          if (l.copies.length > 1) {
+            let near = put(best).z + distance * 0.04;
+            for (const c of l.copies) if (put(c).z > near) {
+              near = world.z;
+              best = c;
+            }
+          }
+          put((l.on = best));
           // The model is centred, so a part with negative depth is on the far side.
           depth.push(world.z / distance);
           world.project(camera);
@@ -982,16 +1034,19 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
   // only when the data writes it that way somewhere else ("DNA" in a clue).
   const readWords = (data) => {
     const rows = list(data.words).filter(Boolean).map((w) => (typeof w === "string" ? { word: w } : w.word == null ? { ...w, word: w.answer } : w));
+    // The word lists themselves are no evidence of how a word is written.
     let elsewhere = "";
-    try { elsewhere = JSON.stringify([data.topic, data.items, rows.map((w) => w.clue)]) || ""; } catch (error) { /* nothing to look in */ }
+    try { elsewhere = JSON.stringify([data.topic, data.items, rows.map((w) => [w.topic, w.clue])], (key, value) => (key === "words" ? undefined : value)) || ""; } catch (error) { /* nothing to look in */ }
+    const shouted = (word) => word === word.toUpperCase() && word !== word.toLowerCase();
+    // A few capitals among ordinary words are abbreviations; a list that is all capitals is just written that way.
+    const all = rows.every((w) => shouted(str(w.word)));
     return rows.map((w) => {
       const word = str(w.word).trim();
       // A crossword answer is saved under the word itself.
       let topic = "";
       if (word) {
-        const shouted = word === word.toUpperCase() && word !== word.toLowerCase();
-        const kept = [...word].length <= 4 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
-        topic = shouted && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
+        const kept = [...word].length <= 6 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
+        topic = all && shouted(word) && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
       }
       return { a: word.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w.clue).replace(/^\s*\d{1,2}[.)]\s+/, ""), topic };
     }).filter((w) => w.a);
@@ -1424,6 +1479,8 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     };
     const paint = (next) => {
       dark = next;
+      ink.dark = next;
+      ink.known = new WeakMap();
       const colors = PALETTE[dark ? "dark" : "light"];
       for (const k of Object.keys(colors)) root.style.setProperty("--ap-" + k, colors[k]);
       root.style.colorScheme = dark ? "dark" : "light";
@@ -1529,25 +1586,6 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     };
 
     // ---------- free drawing
-    // A canvas does not read var(--ap-...) or currentColor, so this one looks the colour up as it is set.
-    const themed = (canvas, ctx) => {
-      const colour = (value) => (typeof value !== "string" ? value : value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)|currentcolor/gi, (all, name, or) => {
-        const style = W.getComputedStyle(canvas);
-        return (name ? style.getPropertyValue(name).trim() || PALETTE[dark ? "dark" : "light"][name.replace("--ap-", "")] || or : style.color) || all;
-      }));
-      for (const key of ["fillStyle", "strokeStyle", "shadowColor"]) {
-        const own = Object.getOwnPropertyDescriptor(W.CanvasRenderingContext2D.prototype, key);
-        Object.defineProperty(ctx, key, { configurable: true, get: () => own.get.call(ctx), set: (value) => own.set.call(ctx, colour(value)) });
-      }
-      for (const make of ["createLinearGradient", "createRadialGradient", "createConicGradient"]) {
-        const create = ctx[make];
-        if (create) ctx[make] = (...args) => {
-          const gradient = create.apply(ctx, args), stop = gradient.addColorStop;
-          gradient.addColorStop = (at, value) => stop.call(gradient, at, colour(value));
-          return gradient;
-        };
-      }
-    };
     const apiFor = (box) => {
       const api = {
         mark: (topic, ok) => { mark(topic, ok); },
@@ -1575,7 +1613,6 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
             set("height", tall);
           };
           size(Math.min(420, Number(height) || 240));
-          themed(canvas, ctx);
           canvas.canvas = canvas;
           canvas.ctx = ctx;
           canvas.onResize = (fn) => {
@@ -1613,7 +1650,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     if (own) freeDraw(own, el(top, "div", "part draw"));
 
     // ---------- concept map, top to bottom
-    const drawMap = (map, part) => {
+    const drawMap = (map, part, topics) => {
       const nodes = new Map();
       const add = (id, label, note) => nodes.set(id, { label, note, out: [], layer: 0 });
       // Every box written is drawn: one without an id goes by its label, a second one with the same id gets its own.
@@ -1646,10 +1683,25 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       // The first box written is the main idea as a rule, so a loop is broken where it comes back to it.
       const first = nodes.keys().next().value;
       for (const id of [first, ...tops, ...nodes.keys()]) if (!state[id]) visit(id);
-      // The main idea: the box at the top with the most under it.
+      // The main idea: the box the topic names; else the only start, the only end, or a start with clearly the most
+      // under it. Else no box is marked.
       const under = (id, seen) => { for (const e of edges) if (!up.has(e) && str(e.from) === id && !seen.has(str(e.to))) under(str(e.to), seen.add(str(e.to))); return seen.size; };
-      const roots = [...nodes.keys()].filter((id) => !edges.some((e) => !up.has(e) && str(e.to) === id));
-      const main = roots.includes(first) ? first : roots.map((id) => [under(id, new Set()), id]).sort((a, b) => b[0] - a[0])[0][1];
+      const wordsOf = (text) => new Set((str(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !/^(the|a|an|of|and|is|in|on|to|for|how|what)$/.test(w)).map((w) => w.replace(/(?<=..)s$/, "")));
+      // A box is named when it holds more than half the topic's words; of those, the closest match, if there is one.
+      const named = (topic) => {
+        const want = wordsOf(topic);
+        const [best, next] = [...nodes].map(([id, n]) => {
+          const has = wordsOf(n.label), both = [...has].filter((w) => want.has(w)).length;
+          return [both * 2 > want.size ? both / (want.size + has.size) : 0, id];
+        }).sort((a, b) => b[0] - a[0]);
+        return best[0] && !(next && next[0] === best[0]) ? best[1] : undefined;
+      };
+      const joined = [...nodes.keys()].filter((id) => edges.some((e) => str(e.from) === id || str(e.to) === id));
+      const free = (side) => joined.filter((id) => !edges.some((e) => !up.has(e) && str(e[side]) === id));
+      const roots = free("to"), ends = free("from");
+      const [top, second] = roots.map((id) => [under(id, new Set()), id]).sort((a, b) => b[0] - a[0]);
+      const main = topics.map(named).find((id) => id !== undefined) ??
+        (roots.length === 1 ? roots[0] : ends.length === 1 ? ends[0] : top && second && top[0] > second[0] ? top[1] : undefined);
       const holder = el(part, "div", "map");
       const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
       holder.appendChild(lines);
@@ -1741,7 +1793,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       sizeWatchers.push(connect);
       connect();
     };
-    if (data.map) safe(drawMap, data.map, el(top, "div", "part"));
+    if (data.map) safe(drawMap, data.map, el(top, "div", "part"), [data.topic]);
 
     // ---------- graphs, drawn from formulas so a curve is never placed by hand
     // Lines differ by dash as well as colour, and carry their name.
@@ -2092,7 +2144,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         styled.within(pic);
       }
       if (item.draw) freeDraw(item.draw, el(item.part, "div", "draw"));
-      if (item.map) safe(drawMap, item.map, el(item.part, "div"));
+      if (item.map) safe(drawMap, item.map, el(item.part, "div"), [item.topic, data.topic]);
       if (item.graph) safe(drawGraph, item.graph, el(item.part, "div"));
       if (item.words) safe(drawWords, { words: item.words, topic: data.topic, items: data.items }, el(item.part, "div"), true);
     };
