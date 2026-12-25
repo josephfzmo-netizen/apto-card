@@ -1171,15 +1171,17 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
 
     const finish = () => {
       if (done) return;
-      const results = marks.concat(...collectors.map((c) => c()));
+      const all = marks.concat(...collectors.map((c) => c()));
+      // A null is a word left blank: it counts in the total, and is never called right or wrong.
+      const results = all.filter((x) => x[1] !== null);
       if (!results.length) {
         if (!end.querySelector(".none")) el(end, "p", "note none", "Answer at least one first.");
         return;
       }
       done = true;
-      const right = [], missed = [];
-      for (const [topic, ok] of results) (ok ? right : missed).push(clean(topic) || clean(data.topic) || "item");
-      const score = right.length + "/" + results.length;
+      const right = [], missed = [], blank = [];
+      for (const [topic, ok] of all) (ok === null ? blank : ok ? right : missed).push(clean(topic) || clean(data.topic) || "item");
+      const score = right.length + "/" + all.length;
       const stamp = (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
       const write = (most) => {
         const names = (all) => all.map((t) => t.slice(0, most).trim()).join("; ");
@@ -1195,8 +1197,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       setProgress(1);
       const box = el(main, "div", "in");
       el(box, "p", "meta", fmt(data.topic));
-      el(box, "div", "score", right.length + " of " + results.length);
-      for (const [name, names] of [["Missed", missed], ["Right", right]]) {
+      el(box, "div", "score", right.length + " of " + all.length);
+      for (const [name, names] of [["Missed", missed], ["Right", right], ["Left blank", blank]]) {
         if (!names.length) continue;
         el(box, "div", "lab", name);
         const rows = el(box, "div", "list");
@@ -1742,16 +1744,35 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
         w.at = [...w.a].map((l, i) => inputs[[w.r + w.d * i, w.c + (1 - w.d) * i]]);
       }
       const clue = (w) => fmt(w.clue) + ' <span class="tag">(' + [...w.a].length + ")</span>";
+      // A clue picks its word: typing starts at its first empty square and runs the clue's way.
+      const written = (w, html) => {
+        const line = el(clues, "p", "", html);
+        const pick = () => {
+          const to = w.at.find((i) => !i.value) || w.at[0];
+          way = w.d || 0;
+          tapped = to;
+          to.focus();
+          to.select();
+        };
+        line.tabIndex = 0;
+        line.onclick = pick;
+        line.onkeydown = (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          e.stopPropagation();
+          pick();
+        };
+      };
       ["Across", "Down"].forEach((name, d) => {
         const some = grid_.placed.filter((w) => w.d === d);
         if (!some.length) return;
         el(clues, "div", "lab", name);
-        for (const w of some) el(clues, "p", "", "<b>" + w.n + ".</b> " + clue(w));
+        for (const w of some) written(w, "<b>" + w.n + ".</b> " + clue(w));
       });
       // Words that could not cross stay playable as a clue and a box.
       if (grid_.loose.length) el(clues, "div", "lab", grid_.placed.length ? "Also" : "Words");
       for (const w of grid_.loose) {
-        el(clues, "p", "", clue(w));
+        written(w, clue(w));
         const input = el(clues, "input");
         input.dataset.a = w.a;
         input.setAttribute("aria-label", "answer");
@@ -1762,8 +1783,8 @@ div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
       button(inline || items.length ? el(part, "div", "bar") : act, "Check answers", "", () => {
         for (const i of box.querySelectorAll("input")) i.className = !i.value ? "" : i.value.normalize("NFC").toUpperCase() === i.dataset.a ? "ok" : "no";
       });
-      // Only words filled in count, so an untouched one is never saved as missed.
-      collectors.push(() => all.filter(full).map((w) => [w.topic, typed(w) === w.a]));
+      // An unfinished word is never saved as missed, and still counts in the total.
+      collectors.push(() => all.map((w) => [w.topic, full(w) ? typed(w) === w.a : null]));
       offerFinish("Finish", inline || items.length ? "" : "go");
     };
     if (data.words) safe(drawWords, data, el(top, "div", "part"));
