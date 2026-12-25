@@ -79,6 +79,23 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
 & .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}
 & .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}
 & .pic svg{max-width:100%;height:auto}
+& :is(.pic,.draw) :is(svg,img){max-width:100%;max-height:380px;margin-left:auto;margin-right:auto}
+& :is(.pic,.draw) img{display:block;object-fit:contain}
+@media (max-width:520px){& :is(.pic,.draw) :is(svg,img){max-height:300px}}
+& .ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+& .it{display:flex;align-items:center;gap:8px;border:1px solid var(--ap-line);border-radius:10px;padding:3px 4px 3px 6px;min-height:52px;cursor:grab;user-select:none}
+& .it .tx{flex:1}
+& .grip{flex:none;touch-action:none;color:var(--ap-mu);padding:12px 10px}
+div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
+& .it.drag{border-color:var(--ap-acc);background:var(--ap-card)}
+& .it.ok{border:2px solid var(--ap-acc);background:var(--ap-card);cursor:default}
+& .it.no{border:2px dashed var(--ap-mu);cursor:default}
+& .it .tag{padding-right:8px}
+& .match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+& .match .opt{flex-wrap:wrap;gap:4px 8px}
+& .match .tx{flex:1 0 auto}
+& .match .tag{flex:0 1 auto}
+& .opt.sel{border:2px solid var(--ap-acc)}
 & .part{margin:0 0 20px}
 & .score{font-size:44px;line-height:48px;font-weight:300;letter-spacing:-.03em;margin:4px 0 16px;font-variant-numeric:tabular-nums}
 & .lab{color:var(--ap-mu);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}
@@ -162,7 +179,7 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
       const resize = () => {
         const width = wrap.clientWidth;
         if (!width) return;
-        const height = Number(options.height) || Math.round(Math.max(240, Math.min(420, width * 0.6)));
+        const height = Math.min(420, Number(options.height)) || Math.round(Math.max(240, Math.min(420, width * 0.6)));
         renderer.setPixelRatio(Math.min(W.devicePixelRatio || 1, 2));
         renderer.setSize(width, height, false);
         canvas.style.height = height + "px";
@@ -295,7 +312,7 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
 
   // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
   // and any other text field when the question points at "this code", "this passage" and the like. Never a field that gives the answer away.
-  const KNOWN = /^(q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
+  const KNOWN = /^(order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
   const GIVES_AWAY = /answer|correct|solution|explain|explanation|rationale|feedback|reason|reveal|key$/i;
   const CODE_LIKE = /code|snippet|program|script|listing/i;
   const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
@@ -387,11 +404,69 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
   };
   // "f'(x) =", "y =", "dy/dx =" in front of an answer says which thing it is; dropped when the accepted answer has no "=".
   const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}\s*['’′]{0,2}\s*(?:\(\s*[a-z]\s*\))?)\s*=(?!=)\s*(?=\S)/i;
+  // Chemical equations are compared by species and coefficient: order on a side, arrow style, spaces and states do not count.
+  const bareChem = (s) => str(s).replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 8320)).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
+  const equation = (s) => {
+    const sides = bareChem(s).replace(/[.;]\s*$/, "").split("=");
+    if (sides.length !== 2) return null;
+    const out = sides.map((side) => side.split(/\s+\+\s+|\+(?=\s*\d*\s*[A-Za-z([])/).map((term) => /^\s*(\d*)\s*((?:[A-Z([]|[a-z](?=[a-z]?\d))[A-Za-z0-9()[\]·^+-]*)\s*$/.exec(term) || (/^\s*(\d*)\s*([a-z]{1,2})\s*$/.exec(term))));
+    return out.every((side) => side.every(Boolean)) ? out.map((side) => side.map((m) => [m[2], Number(m[1] || 1)])) : null;
+  };
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  // The same numbers, or all of them times the same whole number when the accepted ones are the smallest and the question did not ask for the smallest.
+  const sameCounts = (mine, want, q) => {
+    if (mine.length !== want.length) return false;
+    const k = mine[0] / want[0];
+    if (!mine.every((n, i) => n === want[i] * k)) return false;
+    return k === 1 || (k > 1 && Number.isInteger(k) && want.reduce(gcd) === 1 && !/lowest|simplest|smallest/i.test(q));
+  };
+  const COUNTS = /^\s*\d+(?:\s*[,:;]\s*\d+|\s+\d+)+\s*$/;
+  const sameEquation = (mine, want, q) => {
+    // Lower-case typing is allowed; once a capital is used, Co and CO differ.
+    const low = !mine.flat().some(([name]) => /[A-Z]/.test(name));
+    const sorted = (side) => side.map(([name, n]) => [low ? name.toLowerCase() : name, n]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+    const a = mine.map(sorted), b = want.map(sorted);
+    if (a.some((side, i) => side.length !== b[i].length || side.some((term, j) => term[0] !== b[i][j][0]))) return false;
+    return sameCounts(a.flat().map((t) => t[1]), b.flat().map((t) => t[1]), q);
+  };
+  // The equation a question shows, for an accepted answer that is only its coefficients.
+  const TERM = "(?:\\d+\\s*|_+\\s*|\\(\\s*\\)\\s*)?[A-Z([][A-Za-z0-9()[\\]·]*", SIDE = TERM + "(?:\\s*\\+\\s*" + TERM + ")*";
+  const shown = (item) => {
+    const found = new RegExp(SIDE + "\\s*=\\s*" + SIDE).exec(bareChem([item.q, ...list(item.blocks).map((b) => b.value)].map(str).join("\n")).replace(/_+|\(\s*\)/g, ""));
+    return found && equation(found[0]);
+  };
+  // true or false when this is a chemistry answer, null when it is not.
+  const chemRight = (typed, accept, item) => {
+    const q = str(item.q);
+    if (COUNTS.test(accept)) {
+      const asked = shown(item), want = accept.match(/\d+/g).map(Number);
+      if (!asked || asked.flat().length !== want.length) return null;
+      if (COUNTS.test(typed)) return sameCounts(typed.match(/\d+/g).map(Number), want, q);
+      let n = 0;
+      const mine = equation(typed);
+      return !!mine && sameEquation(mine, asked.map((side) => side.map(([name]) => [name, want[n++]])), q);
+    }
+    const want = equation(accept), mine = want && equation(typed);
+    return mine ? sameEquation(mine, want, q) : null;
+  };
+
+  // What to type, when ChatGPT did not say: made from the shape of the answer, never from its value.
+  const formOf = (item) => {
+    const answer = str(item.accept[0]), squeeze = (s) => str(s).replace(/\s+/g, "").toLowerCase();
+    if (item.form && !(squeeze(answer).length >= 3 && squeeze(item.form).includes(squeeze(answer)))) return item.form;
+    if (/^\s*\d+(\s*,\s*\d+)+\s*$/.test(answer)) {
+      const parts = answer.split(",").map(Number);
+      return "Numbers in order, like " + parts.map(() => (parts.every((n) => n === 1) ? 2 : 1)).join(", ");
+    }
+    return item.unit ? "In " + item.unit : "";
+  };
   const typedRight = (typed, item) => {
     const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
     const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
     const slack = Math.abs(Number(item.tolerance) || 0);
     return item.accept.some((a) => {
+      const chem = chemRight(str(typed), str(a), item);
+      if (chem != null) return chem;
       const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
       const n = number(mine), m = number(want);
       return mine !== "" && (n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want);
@@ -407,21 +482,108 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
     if (i < 0 && /^\d+$/.test(t)) i = Number(t);
     return choices[i] != null ? i : -1;
   };
-  const readItem = (raw) => {
-    if (!raw || typeof raw !== "object") return null;
-    const base = { q: str(raw.q || raw.question || raw.prompt), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic) };
-    if (raw.front != null) return { ...base, kind: "flip", front: str(raw.front), back: str(raw.back) };
-    let choices = list(raw.choices).map(str).filter((c) => c !== "");
-    let answer = raw.answer;
-    const truth = /^(true|false)$/i.test(str(answer));
-    if (!choices.length && raw.accept == null && truth) { choices = ["True", "False"]; answer = str(answer).toLowerCase() === "true" ? 0 : 1; }
-    if (choices.length > 1) {
-      const many = Array.isArray(answer);
-      const right = [...new Set(list(answer).map((a) => indexOf(choices, a)))].filter((i) => i >= 0);
-      return right.length ? { ...base, kind: many ? "many" : "one", choices: choices.slice(0, 9), right: right.filter((i) => i < 9) } : null;
+  // Names ChatGPT uses for the same things. Ours wins when both are there.
+  const ALIASES = { question: "q", prompt: "q", stem: "q", options: "choices", correct: "answer", correctanswer: "answer", correctanswers: "answer", correctindex: "answer", correctoption: "answer", answerindex: "answer",
+    explanation: "why", explain: "why", rationale: "why", feedback: "why", tip: "hint", term: "front", definition: "back", render: "draw", setup: "draw", visual: "draw" };
+  const tidy = (raw) => {
+    const out = { ...raw };
+    for (const [name, value] of Object.entries(raw)) {
+      const to = ALIASES[name.toLowerCase().replace(/[_\s-]/g, "")];
+      if (to && (out[to] == null || out[to] === "") && value != null) { out[to] = value; delete out[name]; }
     }
-    const accept = list(raw.accept != null ? raw.accept : answer).map(str).filter(Boolean);
-    return accept.length ? { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance, caseSensitive: raw.caseSensitive === true } : null;
+    if (out.answers != null && out.answer == null && out.accept == null) out[list(out.choices).length ? "answer" : "accept"] = out.answers;
+    delete out.answers;
+    return out;
+  };
+
+  // A drawing is a function; one written as text is read, and written HTML is shown without anything that runs or loads.
+  const safeHtml = (source) => {
+    const body = new DOMParser().parseFromString(source, "text/html").body;
+    body.querySelectorAll("script,iframe,object,embed,link,meta,base,style,form").forEach((n) => n.remove());
+    for (const node of body.querySelectorAll("*")) for (const a of [...node.attributes]) {
+      if (/^on/i.test(a.name) || (/href|src|action/i.test(a.name) && !/^\s*(#|data:image\/)/i.test(a.value))) node.removeAttribute(a.name);
+    }
+    return [...body.childNodes].map((n) => D.importNode(n, true));
+  };
+  const drawing = (d) => {
+    if (typeof d === "function") return d;
+    const text = str(d).trim();
+    if (!text) return null;
+    if (text[0] === "<") return (box) => box.append(...safeHtml(text));
+    if (/^(async\s+)?(function\b|\(|[\w$]+\s*(=>|\([^)]*\)\s*\{))/.test(text)) {
+      const source = /^(async\s+)?(?!function\b)[\w$]+\s*\([^)]*\)\s*\{/.test(text) ? text.replace(/^(async\s+)?/, "$1function ") : text;
+      try { const out = new Function("return (" + source + ")")(); if (typeof out === "function") return out; } catch (error) { console.warn(error); }
+      // Source that cannot be read is not shown to the student as text.
+      return null;
+    }
+    return (box) => el(box, "p", "note", esc(text));
+  };
+
+  const flat = (x) => list(x).flat(Infinity);
+  const textOf = (c) => (c && typeof c === "object" ? str(c.text ?? c.label ?? c.value ?? c.choice ?? c.option) : str(c));
+  // An item becomes a question only when its answer can be read for certain. Anything else with something to show is a
+  // "look" step: shown, never scored. Only an item with nothing at all is left out.
+  const readItem = (given) => {
+    if (typeof given === "string") given = { text: given };
+    if (!given || typeof given !== "object") return null;
+    const raw = tidy(given);
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: drawing(raw.draw), map: raw.map, words: raw.words };
+    base.live = !!(base.draw || base.map || base.words);
+    const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
+    base.q = unrepeat(base.q, code);
+    const asks = !!(base.q || base.blocks.length || base.svg || base.live);
+    const look = (choices) => {
+      const item = { ...base, kind: "look", choices: (choices || []).slice(0, 9) };
+      item.q = item.q || textOf(raw.front) || textOf(raw.back);
+      if (!item.q && !item.blocks.length) for (const [name, value] of Object.entries(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name)) item.blocks.push({ kind: "text", value });
+      return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
+    };
+    const front = textOf(raw.front);
+    if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back) } : look();
+
+    if (raw.choices == null && raw.order != null) {
+      const steps = flat(raw.order).map(textOf).filter(Boolean);
+      return new Set(steps).size > 1 ? { ...base, q: base.q || "Put these in order", kind: "order", steps: steps.slice(0, 9) } : look(steps);
+    }
+    if (raw.choices == null && raw.pairs != null) {
+      const both = (p) => (Array.isArray(p) ? [textOf(p[0]), textOf(p[1])] : p && typeof p === "object" ? [textOf(p.left ?? p.term ?? p.a ?? p.from), textOf(p.right ?? p.definition ?? p.b ?? p.to ?? p.match)] : ["", ""]);
+      const all = (Array.isArray(raw.pairs) ? raw.pairs : raw.pairs && typeof raw.pairs === "object" ? Object.entries(raw.pairs) : []).map(both);
+      const good = all.filter((p) => p[0] && p[1]).slice(0, 8);
+      return good.length > 1 ? { ...base, q: base.q || "Match each pair", kind: "match", pairs: good } : look(all.flat().filter(Boolean));
+    }
+
+    const rows = flat(raw.choices && typeof raw.choices === "object" && !Array.isArray(raw.choices) ? Object.values(raw.choices) : raw.choices);
+    let texts = rows.map(textOf);
+    const flagged = rows.map((c, i) => (c && typeof c === "object" && (String(c.correct ?? c.isCorrect) === "true") ? i : -1)).filter((i) => i >= 0);
+    let answer = raw.answer == null && flagged.length ? (flagged.length > 1 ? flagged : flagged[0]) : raw.answer;
+    const truth = flat(answer).length === 1 && /^(true|false)$/i.test(str(flat(answer)[0]));
+    if (!rows.length && raw.accept == null && truth) { texts = ["True", "False"]; answer = str(flat(answer)[0]).toLowerCase() === "true" ? 0 : 1; }
+    const choices = texts.filter((c) => c !== "");
+    if (rows.length || choices.length) {
+      // Positions are counted as written; one that points at nothing readable makes the whole answer unreadable.
+      const wanted = flat(answer), found = wanted.map((a) => indexOf(texts, textOf(a) || (typeof a === "boolean" ? String(a) : "")));
+      const numbered = wanted.map((a, i) => (typeof a === "number" && texts[a] != null ? a : found[i]));
+      const right = [...new Set(numbered.map((i) => (i >= 0 && texts[i] ? choices.indexOf(texts[i]) : -1)))];
+      if (!asks || choices.length < 2 || !wanted.length || right.some((i) => i < 0 || i > 8)) return look(choices);
+      return { ...base, kind: Array.isArray(answer) ? "many" : "one", choices: choices.slice(0, 9), right };
+    }
+    const accept = flat(raw.accept != null ? raw.accept : answer).map(textOf).filter(Boolean);
+    if (!asks || !accept.length) return look();
+    const item = { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance, caseSensitive: raw.caseSensitive === true, form: str(raw.form) };
+    item.form = formOf(item);
+    return item;
+  };
+
+  // ChatGPT often writes the code into the question as well as into "code"; the question then keeps only its words.
+  const unrepeat = (q, code) => {
+    const want = code.replace(/\s+/g, "");
+    if (want.length < 6) return q;
+    let bare = "";
+    const at = [];
+    for (let i = 0; i < q.length; i++) if (!/\s/.test(q[i])) { bare += q[i]; at.push(i); }
+    const k = bare.indexOf(want);
+    if (k < 0) return q;
+    return (q.slice(0, at[k]) + q.slice(at[k + want.length - 1] + 1)).replace(/```[\w+#-]*\s*```/g, "").replace(/`\s*`/g, "").trim();
   };
 
   // ChatGPT often numbers its own questions, which shows the number twice beside "1 of 4". Only our own position is taken off,
@@ -441,7 +603,8 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
     items.forEach((item, i) => {
       if (own[i]) return;
       let name = "";
-      if (item.kind === "flip") name = firstWords(item.front);
+      if (item.kind === "order" || item.kind === "match") name = firstWords(item.q);
+      else if (item.kind === "flip") name = firstWords(item.front);
       else {
         const answer = clean(item.kind === "typed" ? item.accept[0] : item.right.map((n) => item.choices[n]).join(" and "));
         // "True" or a bare number names nothing.
@@ -484,22 +647,40 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
     item.choices = order.map((i) => str(item.choiceText[i]));
     item.right = item.right.map((i) => order.indexOf(i));
   };
+  // Shuffled, and never already solved.
+  const mixed = (texts, random) => {
+    const out = [...texts];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    for (let n = 1; n < out.length && out.every((t, i) => t === texts[i]); n++) out.push(out.shift());
+    return out;
+  };
+
   // The questions as they will be asked. data.seed fixes the order, for tests.
   const prepare = (data) => {
     let seed = (Math.abs(Math.floor(Number(data.seed))) % 2147483646) + 1;
     const random = data.seed == null ? Math.random : () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     if (data.seed != null) for (let i = 0; i < 8; i++) random();
-    return list(data.items).map((raw, i) => {
+    let rows = flat(data.items ?? data.questions ?? data.cards);
+    // A card written as one question, without the list around it.
+    if (!rows.length && (data.q || data.question || data.front || data.choices)) rows = [{ ...data, draw: null, map: null, words: null }];
+    let number = 0;
+    return rows.map((raw, i) => {
       let item = null;
       try {
         item = readItem(raw);
-        if (item) {
-          item.q = unnumber(item.q, i + 1);
-          if (item.front != null) item.front = unnumber(item.front, i + 1);
-          if (item.choices && data.keepOrder !== true && !keepsOrder(item, raw)) { item.choiceText = item.choices; shuffle(item, random); delete item.choiceText; }
+        if (item && item.kind !== "look") {
+          number++;
+          item.q = unnumber(item.q, number);
+          if (item.front != null) item.front = unnumber(item.front, number);
+          if (item.kind === "order") item.mixed = mixed(item.steps, random);
+          if (item.kind === "match") item.mixed = mixed(item.pairs.map((p) => p[1]), random);
+          if (item.right && data.keepOrder !== true && !keepsOrder(item, raw)) { item.choiceText = item.choices; shuffle(item, random); delete item.choiceText; }
         }
       } catch (error) { console.warn(error); }
-      if (!item) console.warn("apto card: item " + (i + 1) + " left out, it has no usable answer");
+      if (!item) console.warn("apto card: item " + (i + 1) + " left out, it has nothing to show");
       return item;
     }).filter(Boolean);
   };
@@ -599,7 +780,7 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
         const kept = [...word].length <= 4 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
         topic = shouted && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
       }
-      return { a: word.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w.clue), topic };
+      return { a: word.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w.clue).replace(/^\s*\d{1,2}[.)]\s+/, ""), topic };
     }).filter((w) => w.a);
   };
 
@@ -745,46 +926,59 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
     };
 
     // ---------- free drawing
-    const api = {
-      mark: (topic, ok) => { mark(topic, ok); },
-      finish: () => finish(),
-      get dark() { return dark; },
-      get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
-      get width() { return top.clientWidth || root.clientWidth; },
-      onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
-      three: (options) => stage(api.box || top, options || {}),
-      // A canvas that stays sharp on dense screens; onResize(fn) draws now and again after a resize or theme change.
-      canvas: (height) => {
-        const box = api.box || top;
-        const canvas = el(box, "canvas");
-        const out = { canvas, ctx: canvas.getContext("2d"), width: 0, height: Number(height) || 240 };
-        const size = () => {
-          const ratio = W.devicePixelRatio || 1;
-          out.width = box.clientWidth || api.width;
-          canvas.width = Math.round(out.width * ratio);
-          canvas.height = Math.round(out.height * ratio);
-          canvas.style.width = out.width + "px";
-          canvas.style.height = out.height + "px";
-          out.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        };
-        size();
-        out.onResize = (fn) => {
-          const again = () => { size(); safe(fn, out); };
-          sizeWatchers.push(again);
-          themeWatchers.push(() => again());
-          safe(fn, out);
-        };
-        return out;
-      },
+    const apiFor = (box) => {
+      const api = {
+        mark: (topic, ok) => { mark(topic, ok); },
+        finish: () => finish(),
+        get dark() { return dark; },
+        get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
+        get width() { return box.clientWidth || root.clientWidth; },
+        onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
+        three: (options) => stage(box, options || {}),
+        // A canvas that stays sharp on dense screens; onResize(fn) draws now and again after a resize or theme change.
+        canvas: (height) => {
+          const canvas = el(box, "canvas", "own");
+          const out = { canvas, ctx: canvas.getContext("2d"), width: 0, height: Math.min(420, Number(height) || 240) };
+          const size = () => {
+            const ratio = W.devicePixelRatio || 1;
+            out.width = box.clientWidth || api.width;
+            canvas.width = Math.round(out.width * ratio);
+            canvas.height = Math.round(out.height * ratio);
+            canvas.style.width = out.width + "px";
+            canvas.style.height = out.height + "px";
+            out.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          };
+          size();
+          out.onResize = (fn) => {
+            const again = () => { size(); safe(fn, out); };
+            sizeWatchers.push(again);
+            themeWatchers.push(() => again());
+            safe(fn, out);
+          };
+          return out;
+        },
+      };
+      return api;
     };
-    if (typeof data.draw === "function") {
-      const part = el(top, "div", "part");
-      api.box = part;
-      safe(data.draw, part, api);
-    }
+    // A canvas the drawing made itself is scaled down, in proportion, when it is taller than the card should be.
+    const fit = (box) => box.querySelectorAll("canvas:not(.own)").forEach((c) => {
+      const cap = root.clientWidth <= 520 ? 300 : 380;
+      if (c.closest(".stage") || c.offsetHeight <= cap) return;
+      c.style.width = (c.offsetWidth * cap) / c.offsetHeight + "px";
+      c.style.height = cap + "px";
+      c.style.margin = "0 auto";
+    });
+    const freeDraw = (fn, box) => {
+      safe(fn, box, apiFor(box));
+      fit(box);
+      setTimeout(() => fit(box), 100);
+      sizeWatchers.push(() => fit(box));
+    };
+    const own = drawing(data.draw ?? data.render ?? data.setup ?? data.visual);
+    if (own) freeDraw(own, el(top, "div", "part draw"));
 
     // ---------- concept map, top to bottom
-    const drawMap = (map) => {
+    const drawMap = (map, part) => {
       const nodes = new Map();
       for (const n of list(map && map.nodes)) if (n && n.id != null && !nodes.has(str(n.id))) nodes.set(str(n.id), { label: str(n.label || n.id), note: str(n.note), out: [], layer: 0 });
       if (!nodes.size) return;
@@ -810,7 +1004,7 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
         const below = down.filter((e) => e[0] === id).map((e) => nodes.get(e[1]).layer);
         if (!pointed.has(id) && below.length) n.layer = Math.min(...below) - 1;
       }
-      const part = el(top, "div", "part"), holder = el(part, "div", "map");
+      const holder = el(part, "div", "map");
       // A wide card gives the boxes more width and the rows less height.
       if (part.clientWidth >= 620) holder.classList.add("wide");
       const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -901,14 +1095,16 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
       sizeWatchers.push(connect);
       connect();
     };
-    if (data.map) safe(drawMap, data.map);
+    if (data.map) safe(drawMap, data.map, el(top, "div", "part"));
 
     // ---------- crossword
     const items = prepare(data);
-    safe(nameItems, items, str(data.topic));
-    const drawWords = () => {
-      const part = el(top, "div", "part");
-      const grid_ = lay(readWords(data), Math.max(8, Math.min(18, Math.floor((part.clientWidth || 700) / 30))));
+    const asked = items.filter((item) => item.kind !== "look");
+    safe(nameItems, asked, str(data.topic));
+    const drawWords = (source, part, inline) => {
+      const rows = readWords(source);
+      if (!rows.length) return;
+      const grid_ = lay(rows, Math.max(8, Math.min(18, Math.floor((part.clientWidth || 700) / 30))));
       const all = grid_.placed.concat(grid_.loose);
       if (!all.length) return;
       const box = el(part, "div", "xw");
@@ -981,29 +1177,49 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
         w.at = [input];
       }
       // With questions below, the grid keeps its own row; alone, one row holds Check answers and Finish.
-      button(items.length ? el(part, "div", "bar") : act, "Check answers", "", () => {
+      button(inline || items.length ? el(part, "div", "bar") : act, "Check answers", "", () => {
         for (const i of box.querySelectorAll("input")) i.className = !i.value ? "" : i.value.normalize("NFC").toUpperCase() === i.dataset.a ? "ok" : "no";
       });
       // Only words filled in count, so an untouched one is never saved as missed.
       collectors.push(() => all.filter(full).map((w) => [w.topic, typed(w) === w.a]));
-      offerFinish("Finish", items.length ? "" : "go");
+      offerFinish("Finish", inline || items.length ? "" : "go");
     };
-    if (data.words) safe(drawWords);
+    if (data.words) safe(drawWords, data, el(top, "div", "part"));
 
     // ---------- questions and cards, one at a time
-    let at = 0, keys = null;
+    let at = 0, keys = null, held = null;
+    // An item's own picture is built once, where it is first shown, and moved from there.
+    const pictureOf = (item, slot) => {
+      if (item.part) { slot.appendChild(item.part); return; }
+      item.part = el(slot, "div", "part");
+      const picture = item.svg && safeSvg(item.svg);
+      if (picture) el(item.part, "div", "pic").appendChild(picture);
+      if (item.draw) freeDraw(item.draw, el(item.part, "div", "draw"));
+      if (item.map) safe(drawMap, item.map, el(item.part, "div"));
+      if (item.words) safe(drawWords, { words: item.words, topic: data.topic, items: data.items }, el(item.part, "div"), true);
+    };
     const show = (moved) => {
       const item = items[at], last = at === items.length - 1;
       setProgress(at / items.length);
       main.innerHTML = act.innerHTML = "";
       if (finishButton) offerFinish(collectors.length ? "Finish" : "Finish now");
+      // An explore step's picture stays above the questions that follow, until one brings its own.
+      const pictured = item.live || !!item.svg;
+      if (pictured) held = item.kind === "look" ? item : null;
+      else if (held) pictureOf(held, main);
       const box = el(main, "div", "in");
-      el(box, "p", "meta", (data.topic ? fmt(data.topic) + " · " : "") + (at + 1) + " of " + items.length);
-      const picture = item.svg && safeSvg(item.svg);
-      if (picture) el(box, "div", "pic").appendChild(picture);
+      const count = item.kind === "look" ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
+      // A words item may be named after one of its words; the heading must not give it away.
+      const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
+      const meta = [fmt(heading), count].filter(Boolean).join(" · ");
+      if (meta) el(box, "p", "meta", meta);
+      if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
       item.blocks.forEach((b) => showBlock(box, b));
+      const own_ = () => { if (pictured && (item.live || item.kind === "look")) pictureOf(item, box); };
       const next = () => { at++; if (at < items.length) show(true); else finish(); };
       const onward = () => {
+        // Nothing was asked and nothing was marked, so there is nothing to finish.
+        if (last && !asked.length && !marks.length && !collectors.length) return;
         const b = button(act, last ? "Finish" : "Next", "go", next);
         // One Finish on screen is enough.
         if (last && finishButton) finishButton.hidden = true;
@@ -1021,8 +1237,25 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
         const b = button(act, "Hint", "", () => { b.remove(); el(box, "p", "hint in", fmt(item.hint)); });
       };
 
+      if (item.kind === "look") {
+        if (item.q) el(box, "p", "q", fmt(item.q));
+        own_();
+        const choices = item.choices.length ? el(box, "div", "opts") : null;
+        let told = false;
+        const tell = () => { if (!told) explain(""); told = true; };
+        const picks = item.choices.map((choice, i) => button(choices, '<span class="key">' + "ABCDEFGHI"[i] + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
+        picks.forEach((b) => { b.onclick = () => { picks.forEach((o) => o.setAttribute("aria-pressed", String(o === b))); tell(); }; });
+        if (!choices) tell();
+        keys = { pick: (n) => picks[n], enter: null };
+        setProgress((at + 1) / items.length);
+        onward();
+        hint();
+        return;
+      }
+
       if (item.kind === "flip") {
         if (item.q) el(box, "p", "q", fmt(item.q));
+        own_();
         const card = button(box, "<span>" + fmt(item.front) + "</span>", "flip", () => {
           card.onclick = null;
           el(card, "span", "back in", fmt(item.back));
@@ -1039,10 +1272,12 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
       }
 
       el(box, "p", "q", fmt(item.q));
+      own_();
       if (item.kind === "typed") {
+        if (item.form) el(box, "p", "meta", fmt(item.form));
         const row = el(box, "div", "type"), input = el(row, "input");
         input.setAttribute("aria-label", "Your answer");
-        input.placeholder = "Your answer";
+        input.placeholder = item.form || "Your answer";
         input.autocomplete = "off";
         if (item.unit) el(row, "span", "tag", fmt(item.unit));
         let answered = false;
@@ -1068,6 +1303,115 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
         input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check.click(); } };
         keys = { pick: () => null, enter: check };
         if (moved) input.focus({ preventScroll: true });
+        hint();
+        return;
+      }
+
+      if (item.kind === "order") {
+        const rows = el(box, "div", "ol");
+        let answered = false;
+        const current = () => [...rows.children];
+        // The row being moved stays in place in the page and the others step past it, so its drag and focus survive.
+        const shift = (row, by) => {
+          if (answered) return;
+          const other = by < 0 ? row.previousElementSibling : row.nextElementSibling;
+          if (other) rows.insertBefore(other, by < 0 ? row.nextElementSibling : row);
+        };
+        for (const text of item.mixed) {
+          const row = el(rows, "div", "it", '<span class="grip" aria-hidden="true">≡</span><span class="tx">' + fmt(text) + "</span>");
+          row.tabIndex = 0;
+          row.dataset.t = text;
+          for (const [label, sign, by] of [["Move up", "↑", -1], ["Move down", "↓", 1]]) button(row, sign, "nudge", () => shift(row, by)).setAttribute("aria-label", label);
+          row.onkeydown = (e) => {
+            const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+            if (by) { e.preventDefault(); shift(row, by); row.focus(); }
+          };
+          // A mouse drags the whole row; a finger drags the handle, so the page still scrolls.
+          row.onpointerdown = (e) => {
+            if (answered || e.target.closest("button") || (e.pointerType !== "mouse" && !e.target.closest(".grip"))) return;
+            e.preventDefault();
+            row.focus({ preventScroll: true });
+            row.classList.add("drag");
+            const middle = (other) => { const r = other.getBoundingClientRect(); return r.top + r.height / 2; };
+            const move = (m) => {
+              while (row.previousElementSibling && m.clientY < middle(row.previousElementSibling)) shift(row, -1);
+              while (row.nextElementSibling && m.clientY > middle(row.nextElementSibling)) shift(row, 1);
+            };
+            const drop = () => {
+              row.classList.remove("drag");
+              D.removeEventListener("pointermove", move);
+              D.removeEventListener("pointerup", drop);
+              D.removeEventListener("pointercancel", drop);
+            };
+            D.addEventListener("pointermove", move);
+            D.addEventListener("pointerup", drop);
+            D.addEventListener("pointercancel", drop);
+          };
+        }
+        const check = button(act, "Check", "go", () => {
+          if (answered) return;
+          answered = true;
+          let ok = true;
+          current().forEach((row, i) => {
+            const right = row.dataset.t === item.steps[i];
+            ok = ok && right;
+            row.classList.add(right ? "ok" : "no");
+            row.querySelectorAll("button").forEach((b) => b.remove());
+            el(row, "span", "tag", right ? "Correct" : "Belongs at " + (item.steps.indexOf(row.dataset.t) + 1));
+          });
+          act.innerHTML = "";
+          explain(ok ? "Right." : "Not quite. Correct order:<br>" + item.steps.map((t, i) => i + 1 + ". " + fmt(t)).join("<br>"));
+          settle(ok);
+          onward();
+          keys = { pick: () => null };
+        });
+        keys = { pick: () => null, enter: check };
+        hint();
+        return;
+      }
+
+      if (item.kind === "match") {
+        const grid = el(box, "div", "match"), lefts = el(grid, "div", "opts"), rights = el(grid, "div", "opts");
+        const link = item.pairs.map(() => -1);
+        let chosen_ = -1, answered = false;
+        const side = (column, text, cls) => button(column, '<span class="tx">' + fmt(text) + "</span>", "opt " + cls);
+        const A = item.pairs.map((p) => side(lefts, p[0], "l")), B = item.mixed.map((t) => side(rights, t, "r"));
+        const check = button(act, "Check", "go", () => {
+          if (answered || link.includes(-1)) return;
+          answered = true;
+          const oks = item.pairs.map((p, i) => item.mixed[link[i]] === p[1]);
+          oks.forEach((ok, i) => {
+            A[i].classList.add(ok ? "ok" : "no");
+            B[link[i]].classList.add(ok ? "ok" : "no");
+            el(A[i], "span", "tag", ok ? "Correct" : "Goes with: " + fmt(item.pairs[i][1]));
+          });
+          act.innerHTML = "";
+          explain(oks.every(Boolean) ? "Right." : oks.filter(Boolean).length + " of " + oks.length + " right.");
+          setProgress((at + 1) / items.length);
+          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok));
+          onward();
+          keys = { pick: () => null };
+        });
+        check.disabled = true;
+        const paint_ = () => {
+          [...A, ...B].forEach((b) => { b.querySelectorAll(".tag").forEach((t) => t.remove()); b.setAttribute("aria-pressed", "false"); });
+          link.forEach((to, i) => { if (to >= 0) for (const b of [A[i], B[to]]) { el(b, "span", "tag", String(i + 1)); b.setAttribute("aria-pressed", "true"); } });
+          if (chosen_ >= 0) A[chosen_].classList.add("sel");
+          A.forEach((b, i) => b.classList.toggle("sel", i === chosen_));
+          check.disabled = link.includes(-1);
+        };
+        A.forEach((b, i) => { b.onclick = () => { if (answered) return; chosen_ = i; link[i] = -1; paint_(); }; });
+        B.forEach((b, j) => {
+          b.onclick = () => {
+            if (answered || chosen_ < 0) return;
+            const had = link.indexOf(j);
+            if (had >= 0) link[had] = -1;
+            link[chosen_] = j;
+            chosen_ = link.indexOf(-1);
+            paint_();
+          };
+        });
+        keys = { pick: (n) => (chosen_ < 0 ? A[n] : B[n]), enter: check };
         hint();
         return;
       }
@@ -1123,9 +1467,9 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
     });
 
     if (items.length) safe(show, false);
-    else if (!top.firstChild) el(main, "p", "note", "This card arrived without anything to show. Ask for it again.");
+    else if (!top.textContent && !top.querySelector("svg,canvas,input,button")) el(main, "p", "note", "This card arrived without anything to show. Ask for it again.");
     // The line keeps its space when there is nothing to count, so the header never sits on the content.
-    if (!items.length && !collectors.length) progressBox.classList.add("off");
+    if (!asked.length && !collectors.length && items.length < 2) progressBox.classList.add("off");
 
     let width = root.clientWidth;
     const resized = () => {
