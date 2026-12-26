@@ -2191,7 +2191,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         bring(openId());
       };
       const connect = () => {
-        const width = holder.clientWidth;
+        const width = Math.min(holder.clientWidth, Math.floor(holder.getBoundingClientRect().width)); // clientWidth rounds a fraction up
         if (!width || width === laid) return;
         laid = width;
         if (tree) return columns_(width);
