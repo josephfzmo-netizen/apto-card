@@ -169,6 +169,29 @@ div:where(&) .map button.main:is(*,:hover){border-color:var(--ap-acc)}
 div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-acc)}
 & .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:var(--ap-bg);color:var(--ap-mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}
 & .edge.on{color:var(--ap-ink)}
+& .lv{display:block;font-size:13px;line-height:17px;color:var(--ap-mu);text-wrap:balance}
+div:where(&) .map.exam button.main:is(*,:hover){border-color:var(--ap-line);font-size:17px;line-height:22px;font-weight:600}
+div:where(&) .map.exam button.solid:is(*,:hover){border:2px solid var(--ap-acc)}
+div:where(&) .map.exam button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-ink)}
+& .map.exam .edge{font-size:13px}
+& .count{margin:0 0 10px}
+& .cross:not(:empty){margin-top:12px}
+& .why{border:1px solid var(--ap-line);border-radius:16px;padding:10px 16px;margin-top:14px}
+& .why .then{color:var(--ap-mu);font-size:13.5px;line-height:20px}
+div:where(&) :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}
+& .device{font-size:20px;line-height:30px;font-weight:300}
+& .mn{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:24px}
+div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:1px solid var(--ap-line)}
+& .mn li b{flex:none;width:24px;font-weight:600;color:var(--ap-mu);font-variant-numeric:tabular-nums}
+& .mn li.now{border-bottom-color:var(--ap-acc);background:var(--ap-card)}
+& .mn li.now :is(b,em){color:var(--ap-acc)}
+& .mn :is(em,small){font-style:normal;color:var(--ap-mu);font-size:13px}
+& .ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+& .ask input{flex:1 1 170px;min-width:0}
+& .work .list>div{display:flex;justify-content:space-between;gap:16px}
+& .work .how{display:block;color:var(--ap-mu);font-size:13.5px}
+& .work .val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+& .box{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
 & .graph{margin:0 0 14px}
 & .plot{position:relative}
 & .plot svg{display:block}
@@ -177,6 +200,15 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
 & .legend svg{vertical-align:middle}
 & .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
 & .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
+& .plan{margin-top:20px}
+& .plan h3{font-size:17px;line-height:22px;font-weight:600;margin:0 0 8px}
+& .plan .days{border:1px solid var(--ap-line);border-radius:16px;padding:0 16px}
+& .plan .day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;padding:6px 0;border-top:1px solid var(--ap-line)}
+& .plan .day:first-child{border-top:0}
+& .plan .day>b{font-weight:600;line-height:20px;padding:12px 0;overflow-wrap:break-word}
+& .plan .day>div{display:flex;flex-wrap:wrap;column-gap:20px}
+& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:anywhere}
+@media (max-width:520px){& .plan .day{grid-template-columns:minmax(0,1fr)}& .plan .day>b{padding:8px 0 0}}
 & canvas{display:block;max-width:100%}
 & .stage{position:relative;margin:0 0 4px}
 & .stage canvas{width:100%;border-radius:16px;touch-action:pan-y;cursor:grab}
@@ -196,6 +228,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
 & .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:var(--ap-line);stroke:var(--ap-line)}
 & .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}
 @keyframes ap-in{from{opacity:0;transform:translateY(8px)}}
+@media (max-width:520px){& .mn{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important;grid-auto-flow:row}}
 @media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}
 @media (prefers-reduced-motion:reduce){& *{animation:none!important;transition:none!important}}
 `.replace(/__HOST__/, HOST_NAMES).replace(/&/g, "#apto-card");
@@ -464,7 +497,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
 
   // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
   // and any other text field when the question points at "this code", "this passage" and the like. Never a field that gives the answer away.
-  const KNOWN = /^(order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|graph|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
+  const KNOWN = /^(no|mnemonic|steps|grade|essay|order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|graph|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
   const GIVES_AWAY = /answer|correct|solution|explain|explanation|rationale|feedback|reason|reveal|key$/i;
   const CODE_LIKE = /code|snippet|program|script|listing/i;
   const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
@@ -796,7 +829,8 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     if (typeof given === "string") given = { text: given };
     if (!given || typeof given !== "object") return null;
     const raw = tidy(given);
-    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), draw: raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
+    const essay = ["grade", "essay"].find((k) => raw[k] != null);
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, raw[essay]) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
     base.live = !!(base.draw || base.map || base.words || base.graph);
     const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
     base.q = unrepeat(base.q, code);
@@ -807,6 +841,8 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       if (!item.q && !item.blocks.length) for (const [name, value] of Object.entries(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name)) item.blocks.push({ kind: "text", value });
       return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
     };
+    const tool = mnemonicItem(base, raw.mnemonic) || stepsItem(base, raw.steps);
+    if (tool) return tool;
     const front = textOf(raw.front);
     if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back) } : look();
 
@@ -837,13 +873,96 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       const numbered = wanted.map((a, i) => (typeof a === "number" && texts[a] != null ? a : found[i]));
       const right = [...new Set(numbered.map((i) => (i >= 0 && texts[i] ? choices.indexOf(texts[i]) : -1)))];
       if (!asks || choices.length < 2 || !wanted.length || right.some((i) => i < 0)) return look(choices);
-      return { ...base, kind: Array.isArray(answer) ? "many" : "one", choices, right };
+      // One line per wrong choice, in the order the choices were written.
+      const whyNot = Array.isArray(raw.no) ? choices.map((c) => str(raw.no[texts.indexOf(c)])) : undefined;
+      return { ...base, kind: Array.isArray(answer) ? "many" : "one", choices, right, whyNot };
     }
     const accept = flat(raw.accept != null ? raw.accept : answer).map(textOf).filter(Boolean);
     if (!asks || !accept.length) return look();
     const item = { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance, caseSensitive: raw.caseSensitive === true, form: str(raw.form) };
     item.form = formOf(item);
     return item;
+  };
+
+  // A list to learn by heart. "Abducens|abducent": the first name is shown, any of them is accepted.
+  const mnemonicItem = (base, m) => {
+    const names = m && typeof m === "object" ? flat(m.items).map((x) => textOf(x).split("|").map((n) => n.trim()).filter(Boolean)).filter((n) => n.length) : [];
+    if (names.length < 2) return null;
+    const device = str(m.device), words = device.split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+    const letters = names.map((n, i) => (words.length === names.length ? words[i] : n[0]).charAt(0).toUpperCase());
+    return { ...base, kind: "mnemonic", q: str(m.cue) || base.q, device, names, letters, pairs: names.map((n) => [n[0]]) };
+  };
+  // A problem worked one step at a time.
+  const stepsItem = (base, w) => {
+    const list_ = w && typeof w === "object" ? list(w.list).filter((x) => x && typeof x === "object" && str(x.ask) && (x.answer != null || x.accept != null)) : [];
+    if (!list_.length) return null;
+    // "Step 1:" in front of the first ask is not said twice: the card counts the steps itself.
+    const asks = list_.map((x, i) => {
+      const m = /^\s*step\s*(\d+)\s*[:.](?!\d)\s*/i.exec(str(x.ask));
+      return m && Number(m[1]) === i + 1 ? { ...x, ask: str(x.ask).slice(m[0].length) || str(x.ask) } : x;
+    });
+    return { ...base, kind: "steps", q: str(w.problem) || base.q, given: flat(w.given).map(str).filter(Boolean), end: str(w.end), list: asks, tried: 0 };
+  };
+  // The essay tools live in their own file, put into the card when it is built. Without it the words are still shown.
+  const essayTool = (kind, data) => (box, api) => {
+    const own = W.__aptoEssay && W.__aptoEssay[kind];
+    if (own) return own(box, data, api);
+    const show = (x) => {
+      if (x && typeof x === "object") Object.values(x).forEach(show);
+      else if (typeof x === "string" && x) el(box, "p", "", fmt(x));
+    };
+    show(data);
+  };
+
+  // ---------------------------------------------------------------- typing from memory
+  const letters_ = (t) => t.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
+  const distance = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (x, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  // "exact", "close" (a small slip in a long name), "other" (a name from elsewhere in the list) or "no".
+  const recalled = (names, i, typed) => {
+    const t = letters_(typed), mine = names[i].map(letters_);
+    if (mine.includes(t)) return "exact";
+    if (names.some((n, k) => k !== i && n.map(letters_).includes(t))) return "other";
+    // One wrong letter from five letters up, two from eleven; never when another name of the list is as near.
+    const off = Math.min(...mine.map((x) => (x.length >= 5 && distance(x, t) <= (x.length >= 11 ? 2 : 1) ? distance(x, t) : Infinity)));
+    return off < Infinity && !names.some((n, k) => k !== i && n.some((y) => distance(letters_(y), t) <= off)) ? "close" : "no";
+  };
+
+  // ---------------------------------------------------------------- one step's answer
+  const UNIT_WORDS = { gram: "g", mole: "mol", litre: "l", liter: "l", metre: "m", meter: "m", second: "s", joule: "j", newton: "n" };
+  const unitOf = (u) => { const t = str(u).trim().toLowerCase().replace(/\s+/g, ""); return UNIT_WORDS[t.replace(/s$/, "")] || t; };
+  // "" when right, else what to tell the student. A step with choices is given the choice's number.
+  const stepSays = (step, given) => {
+    const slips = list(step.slips).filter(Array.isArray), choices = list(step.choices).map(textOf);
+    if (choices.length) {
+      if (given === indexOf(choices, step.answer)) return "";
+      const slip = slips.find((p) => indexOf(choices, p[0]) === given);
+      return slip ? str(slip[1]) : "Not this one.";
+    }
+    const answer = str(flat(step.accept != null ? step.accept : step.answer)[0]), want = number(answer.trim());
+    if (want == null) return typedRight(given, { accept: flat(step.accept != null ? step.accept : step.answer).map(str), unit: str(step.unit), q: str(step.ask), tolerance: step.tolerance }) ? "" : "Not this.";
+    const m = /^\s*([+\-\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)\s*(.*?)\s*\.?\s*$/i.exec(str(given));
+    let text = m && m[1].replace("\u2212", "-").replace(/\s+/g, "");
+    if (text && /^[+-]?\d+,\d{1,2}$/.test(text)) text = text.replace(",", ".");
+    const x = m ? number(text) : null;
+    if (x == null) return null;
+    const unit = unitOf(step.unit), typed = unitOf(m[2]);
+    if (typed && unit && typed !== unit) return "That answer is in " + m[2] + ". This step needs " + str(step.unit) + ".";
+    const near = (a, t) => Math.abs(x - a) <= Math.abs(a) * t + 1e-12;
+    const slack = Math.abs(Number(step.tolerance) || 0);
+    if (slack ? Math.abs(x - want) <= slack + Math.abs(want) * 1e-9 : near(want, 0.01)) return "";
+    const slip = slips.find((p) => near(Number(p[0]), 0.006));
+    if (slip) return str(slip[1]);
+    if (near(want, 0.06)) return "Very close. That is a rounding slip; keep three figures.";
+    if ([10, 100, 0.1, 0.01].some((f) => near(want * f, 0.01))) return "The digits are right, but the decimal point is in the wrong place.";
+    return "Not this. Check which numbers you used.";
   };
 
   // ChatGPT often writes the code into the question as well as into "code"; the question then keeps only its words.
@@ -893,7 +1012,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
   const keepsOrder = (item, raw) => raw.keepOrder === true ||
     item.choices.every((c) => YES_NO.test(c.trim())) || item.choices.some((c) => YES_NO.test(c.trim()) && item.choices.length < 4) ||
     item.choices.every((c) => ORDERED.test(c)) ||
-    [...item.choices, item.q, item.why, item.hint].some((text) => BY_PLACE.some((rule) => rule.test(text)));
+    [...item.choices, item.q, item.why, item.hint, ...(item.whyNot || [])].some((text) => BY_PLACE.some((rule) => rule.test(text)));
   const shuffle = (item, random) => {
     const order = item.choices.map((c, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
@@ -902,6 +1021,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     }
     item.choices = order.map((i) => str(item.choiceText[i]));
     item.right = item.right.map((i) => order.indexOf(i));
+    if (item.whyNot) item.whyNot = order.map((i) => item.whyNot[i]);
   };
   // Shuffled, and never already solved.
   const mixed = (texts, random) => {
@@ -921,7 +1041,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     if (data.seed != null) for (let i = 0; i < 8; i++) random();
     let rows = flat([data.items, data.questions, data.cards]).filter((x) => x != null);
     // A card written as one question, without the list around it.
-    if (!rows.length && (data.q || data.question || data.front || data.choices)) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
+    if (!rows.length && ["q", "question", "front", "choices", "mnemonic", "steps", "grade", "essay"].some((k) => data[k])) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
     return rows.map((raw, i) => {
       let item = null;
       try {
@@ -1053,6 +1173,10 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
   };
 
   const letter = (i) => (i >= 26 ? letter(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+
+  // How well a box of an exam map is known, as the student's profile words it.
+  const LEVELS = ["New", "Learning", "Shaky", "Solid", "Mastered", "Fading"];
+  const isSolid = (n) => n.level === "Solid" || n.level === "Mastered";
 
   // ---------------------------------------------------------------- concept map layout
   // Layers top to bottom. Every link owns a lane: a point in each layer it passes, one of them holding its words, so no
@@ -1500,7 +1624,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     follow();
 
     // ---------- score and the one result line
-    const marks = [], collectors = [];
+    const marks = [], collectors = [], ideas = new Set();
     let done = false, finishButton = null;
     const setProgress = (n) => { progress.style.transform = "scaleX(" + Math.max(0, Math.min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
@@ -1535,7 +1659,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       const right = [], missed = [], blank = [];
       // A matching set among other kinds of question is one question, right only with every pair right; a card of
       // nothing but matching sets counts its pairs.
-      const mixed_ = collectors.length || asked.some((item) => item.kind !== "match");
+      const mixed_ = collectors.length || asked.some((item) => item.kind !== "match" && item.kind !== "mnemonic");
       const rest = asked.filter((item) => !item.done && !(item.kind === "look" && item.part));
       const sets = new Map(), pairs = new Set(), units = [];
       for (const [topic, ok, of] of all) {
@@ -1552,8 +1676,9 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         units.push(ok);
         unreached.delete(of);
       }
-      const left = mixed_ ? unreached.size : rest.reduce((sum, item) => sum + item.pairs.length, 0);
-      const unit = (!mixed_ ? "pair" : rest.every((item) => item.kind === "flip") ? "card" : "question") + (left > 1 ? "s" : "");
+      // A problem in steps counts each step not yet tried; the tried ones are answers already.
+      const left = mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? item.pairs.length : 1), 0) : rest.reduce((sum, item) => sum + item.pairs.length, 0);
+      const unit = (!mixed_ ? (rest.every((item) => item.kind === "match") ? "pair" : "name") : rest.every((item) => item.kind === "flip") ? "card" : rest.every((item) => item.kind === "steps") ? "step" : rest.every((item) => item.kind === "mnemonic") ? "name" : "question") + (left > 1 ? "s" : "");
       const got = units.filter((ok) => ok).length, total = units.length + left;
       // Said only when the line lists another number of answers than the questions answered.
       const listed = right.length + missed.length;
@@ -1571,18 +1696,22 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       top.hidden = true;
       bar.hidden = true;
       main.innerHTML = end.innerHTML = "";
+      progressBox.style.visibility = "";
       setProgress(1);
       const box = el(main, "div", "in");
       el(box, "p", "meta", fmt(data.topic));
       el(box, "div", "score", got + " of " + total);
-      for (const [name, names] of [["Missed", missed], ["Right", right], ["Left blank", blank], ["Not answered", left ? [left + " " + unit] : []]]) {
+      // An idea of the exam map, or a topic of steps, that was both missed and got right is one row, under Missed.
+      const half = new Set(missed.filter((t) => ideas.has(t) && right.includes(t)));
+      for (const [name, names] of [["Missed", missed], ["Right", right.filter((t) => !half.has(t))], ["Left blank", blank], ["Not answered", left ? [left + " " + unit] : []]]) {
         if (!names.length) continue;
         el(box, "div", "lab", name);
         const rows = el(box, "div", "list");
         // A topic answered several times is one row with its count.
         for (const t of new Set(names)) {
           const n = names.filter((x) => x === t).length;
-          el(rows, "div", "", fmt(t) + (n > 1 ? ' <span class="tag">' + n + " answers</span>" : pairs.has(t) ? ' <span class="tag">pair</span>' : ""));
+          const got_ = right.filter((x) => x === t).length;
+          el(rows, "div", "", fmt(t) + (half.has(t) ? ' <span class="tag">' + got_ + " of " + (n + got_) + " right</span>" : n > 1 ? ' <span class="tag">' + n + " answers</span>" : pairs.has(t) ? ' <span class="tag">pair</span>' : ""));
         }
       }
       const note = el(box, "p", "note"), actions = el(box, "div", "bar");
@@ -1614,6 +1743,11 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       const api = {
         mark: (topic, ok) => { mark(topic, ok); },
         finish: () => finish(),
+        // One message in the chat, sent the way Finish sends its line. It rejects when it could not go, so the caller can offer Copy.
+        send: (text) => {
+          try { return Promise.resolve(W.openai.sendFollowUpMessage({ prompt: str(text) })); }
+          catch (error) { return Promise.reject(error); }
+        },
         get dark() { return dark; },
         get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
         get width() { return box.clientWidth || root.clientWidth; },
@@ -1676,7 +1810,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     // ---------- concept map, top to bottom
     const drawMap = (map, part, topics) => {
       const nodes = new Map();
-      const add = (id, label, note) => nodes.set(id, { label, note, out: [], layer: 0 });
+      const add = (id, label, note, from) => nodes.set(id, { label, note, from: from || {}, out: [], layer: 0 });
       // Every box written is drawn: one without an id goes by its label, a second one with the same id gets its own.
       list(map && map.nodes).forEach((n) => {
         if (n == null) return;
@@ -1685,7 +1819,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         let id = str(node.id != null ? node.id : label);
         if (!id) return;
         while (nodes.has(id)) id += " ";
-        add(id, label || id, str(node.note));
+        add(id, label || id, str(node.note), node);
       });
       const written = list(map && map.edges).map((e) => (Array.isArray(e) ? { from: e[0], to: e[1], label: e[2] } : e)).filter((e) => e && str(e.from) && str(e.to));
       // An arrow that names a box nobody listed gets the box.
@@ -1724,18 +1858,62 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       const free = (side) => joined.filter((id) => !edges.some((e) => !up.has(e) && str(e[side]) === id));
       const roots = free("to"), ends = free("from");
       const [top, second] = roots.map((id) => [under(id, new Set()), id]).sort((a, b) => b[0] - a[0]);
-      const main = topics.map(named).find((id) => id !== undefined) ??
+      let main = topics.map(named).find((id) => id !== undefined) ??
         (roots.length === 1 ? roots[0] : ends.length === 1 ? ends[0] : top && second && top[0] > second[0] ? top[1] : undefined);
-      const holder = el(part, "div", "map");
+      // A study plan by day: a label and the boxes of that day. What cannot be read is left out.
+      const days = list(map.days).filter(Array.isArray).map(([day, ids]) => [str(day), flat(ids).map(str).filter((id) => nodes.has(id))]).filter(([, ids]) => ids.length);
+      // An exam map: it has a plan, or any box says how well it is known, what to know, where it is, or has a quiz.
+      const exam = days.length > 0 || [...nodes.values()].some(({ from: n }) => str(n.level) || list(n.facts).length || str(n.where) || list(n.quiz).length);
+      if (exam) for (const n of nodes.values()) {
+        const given = str(n.from.level).trim();
+        // Only a level the profile has is shown as one; any other word is kept as text in the panel.
+        n.level = LEVELS.find((l) => l.toLowerCase() === given.toLowerCase()) || "";
+        n.other = n.level ? "" : given;
+        n.facts = list(n.from.facts).map(str).filter(Boolean);
+        n.where = str(n.from.where);
+        const name = clean(n.label);
+        n.quiz = list(n.from.quiz).length ? prepare({ items: list(n.from.quiz), seed: data.seed }) : [];
+        for (const item of n.quiz) item.name = name;
+        n.marks = [];
+      }
+      // What an exam covers is a tree as a rule: one start, and each box under the first box that links to it. It is laid
+      // out as columns of topics with their ideas under them; any further link is drawn around them.
+      const starts = [...nodes.keys()].filter((id) => !edges.some((e) => str(e.to) === id));
+      const start_ = starts.length ? starts[0] : nodes.keys().next().value;
+      const under_ = new Map([[start_, null]]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const e of edges) if (under_.has(str(e.from)) && !under_.has(str(e.to))) { under_.set(str(e.to), e); grew = true; }
+      }
+      const kids = (id) => [...under_].filter(([, e]) => e && str(e.from) === id).map(([kid]) => kid);
+      const tree = exam && starts.length < 2 && under_.size === nodes.size && kids(start_).length > 1;
+      if (tree) main = start_;
+      const extra = tree ? edges.filter((e) => under_.get(str(e.to)) !== e) : [];
+      const known = exam ? [...nodes.values()].filter((n) => n.level) : [];
+      if (known.length) el(part, "p", "meta count", known.filter(isSolid).length + " of " + known.length + " solid");
+      const holder = el(part, "div", exam ? "map exam" : "map");
       const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
       holder.appendChild(lines);
       const at = {};
       const rest = el(part, "div", "meta");
       // A link from a box to itself has no line; its words are listed.
       rest.innerHTML = written.filter((e) => str(e.from) === str(e.to) && str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("");
+      const cross = el(part, "div", "cross meta");
       const about = el(part, "div", "about");
       about.hidden = true;
       let open = null;
+      if (days.length) {
+        const plan = el(part, "div", "plan");
+        el(plan, "h3", "", "Plan");
+        const rows = el(plan, "div", "days");
+        for (const [day, ids] of days) {
+          const row = el(rows, "div", "day");
+          el(row, "b", "", fmt(day));
+          const names = el(row, "div");
+          // The name opens the box's own panel; a second press leaves it open.
+          for (const id of ids) button(names, fmt(nodes.get(id).label), "", () => (open === at[id] ? about.scrollIntoView({ block: "nearest" }) : at[id].click()));
+        }
+      }
       // Pointing at a box brings out its own links and neighbours and quiets the rest.
       let linked = [];
       const bring = (id) => {
@@ -1749,19 +1927,107 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         for (const key of nodes.keys()) at[key].classList.toggle("on", near.has(key));
       };
       const openId = () => (open ? open.dataset.id : null);
+      // The level is ChatGPT's and never changes here; what was answered in this card is said beside it.
+      const standing = (n) => [n.level, n.marks.length ? n.marks.filter((i) => marks[i][1]).length + " of " + n.marks.length + " right just now" : ""].filter(Boolean).join(" · ");
+      const label = (b, n) => {
+        const line = exam && standing(n).replace(" · ", "<br>");
+        b.innerHTML = fmt(n.label) + (line ? '<small class="lv">' + line + "</small>" : "");
+      };
+      // The quiz of one box, in the panel, one question at a time, with the card's own question code.
+      const quiz = (id, n, b) => {
+        const i = n.quiz.findIndex((item) => !item.done);
+        if (i < 0) return close();
+        ideas.add(clean(n.label));
+        const item = n.quiz[i];
+        about.innerHTML = "";
+        const box = el(about, "div", "in");
+        el(box, "p", "meta", [fmt(n.label), i + 1 + " of " + n.quiz.length].join(" · "));
+        const own = el(el(about, "div", "bar"), "div", "act");
+        const pictured = item.live || !!item.svg;
+        if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
+        item.blocks.forEach((x) => showBlock(box, x));
+        const relabel = () => { label(b, n); laid = 0; connect(); };
+        const settle = (ok) => {
+          item.done = true;
+          const at_ = mark(item.name, ok);
+          if (at_ >= 0) n.marks.push(at_);
+          if (!asked.length && !collectors.length) offerFinish("Finish");
+          relabel();
+          return at_;
+        };
+        const before = keys;
+        let mine;
+        const last = i + 1 === n.quiz.length;
+        const next = () => { item.done = true; keys = before; if (last) close(); else quiz(id, n, b); };
+        ask(item, {
+          box, act: own, settle, next,
+          own: () => { if (pictured && (item.live || item.kind === "look")) pictureOf(item, box); },
+          seen: () => {},
+          pairs: (oks) => settle(oks.every(Boolean)),
+          corrected: relabel,
+          // Every step is its own answer under the box's name.
+          step: (step, ok) => {
+            const at_2 = mark(item.name, ok);
+            if (at_2 >= 0) n.marks.push(at_2);
+            if (!asked.length && !collectors.length) offerFinish("Finish");
+            relabel();
+          },
+          onward: () => button(own, last ? "Back to the map" : "Next", "go", next).focus({ preventScroll: true }),
+        }, true);
+        mine = keys;
+        leave = () => { if (keys === mine) keys = before; };
+        about.scrollIntoView({ block: "nearest" });
+      };
+      let leave = () => {};
+      const close = () => {
+        const b = open;
+        if (!b) return;
+        b.click();
+        b.focus({ preventScroll: true });
+        bring(null);
+      };
+      // What the panel says about one box of an exam map.
+      const facts = (id, n, b) => {
+        about.innerHTML = "<b>" + fmt(n.label) + "</b>";
+        const line = standing(n);
+        if (line) el(about, "p", "meta", line);
+        for (const text of [n.other, n.note, ...n.facts]) if (text) el(about, "p", "", fmt(text));
+        if (n.where) el(about, "p", "meta", "In your notes: " + fmt(n.where));
+        // A link without words is only the line already on the map.
+        for (const e of edges) if (str(e.label) && (str(e.from) === id || str(e.to) === id)) el(about, "p", "meta", fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label) + " " + fmt(nodes.get(str(e.to)).label));
+        if (!n.quiz.length) return;
+        const over = n.quiz.every((item) => item.done);
+        // A second run is new answers beside the first ones; what the box says is the latest run.
+        button(el(about, "div", "bar"), over ? "Quiz me again" : "Quiz me on this", over ? "" : "go", () => {
+          if (over) {
+            for (const item of n.quiz) Object.assign(item, { done: false, tried: 0, part: null });
+            n.marks = [];
+            label(b, n);
+          }
+          quiz(id, n, b);
+        });
+      };
       for (const [id, n] of nodes) {
-        const b = button(holder, fmt(n.label), "node" + (id === main ? " main" : ""), () => {
+        const b = button(holder, "", "node" + (id === main ? " main" : "") + (exam && isSolid(n) ? " solid" : ""), () => {
+          leave();
           if (open) open.setAttribute("aria-pressed", "false");
           open = open === b ? null : b;
           about.hidden = !open;
           bring(openId());
           if (!open) return;
           b.setAttribute("aria-pressed", "true");
+          if (exam) {
+            facts(id, n, b);
+            about.className = "about in";
+            about.scrollIntoView({ block: "nearest" });
+            return;
+          }
           const links = edges.filter((e) => str(e.from) === id || str(e.to) === id)
             .map((e) => "<p class=meta>" + fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label || "leads to") + " " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
           about.innerHTML = "<b>" + fmt(n.label) + "</b><p>" + fmt(n.note) + "</p>" + links;
           about.className = "about in";
         });
+        label(b, n);
         b.dataset.id = id;
         b.setAttribute("aria-pressed", "false");
         b.onpointerenter = b.onfocus = () => bring(id);
@@ -1770,10 +2036,97 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       }
       const words = edges.map((e) => (str(e.label) ? el(holder, "span", "edge", fmt(e.label)) : null));
       let laid = 0;
+      // The tree: topics side by side when each column is wide enough to read, else one indented list.
+      const columns_ = (width) => {
+        const gap = 12, step = 16, topics_ = kids(main);
+        // With further links every column keeps a free lane at its right.
+        const size = (width - gap * (topics_.length - (extra.length ? 0 : 1))) / topics_.length;
+        const side = size >= 130;
+        const mine = {}, paths = new Map(), column = {};
+        const set = (id, x, y, w) => {
+          const word = words[edges.indexOf(under_.get(id))];
+          if (word) {
+            word.hidden = false;
+            Object.assign(word.style, { left: x + "px", top: y + "px", width: w + "px", maxWidth: w + "px" });
+            y += word.offsetHeight + 2;
+          }
+          const b = at[id];
+          Object.assign(b.style, { width: w ? w + "px" : "", minWidth: "0", maxWidth: (w || width) + "px" });
+          const own = w || b.offsetWidth, left = w ? x : (width - own) / 2;
+          b.style.left = left + "px";
+          b.style.top = y + "px";
+          return (mine[id] = { x: left, y, w: own, h: b.offsetHeight });
+        };
+        // A box and everything under it; returns where the next one may start.
+        const stack = (id, x, y, w, col) => {
+          const box = set(id, x, y, w);
+          column[id] = col;
+          let next = box.y + box.h;
+          for (const kid of kids(id)) {
+            next = stack(kid, x + step, next + 8, w - step, col);
+            const to = mine[kid], mid = to.y + to.h / 2;
+            paths.set(under_.get(kid), [[x + step / 2, box.y + box.h], [x + step / 2, mid], [to.x, mid]]);
+          }
+          return next;
+        };
+        let height = 0;
+        if (!side) {
+          height = stack(main, 0, 0, width, 0);
+          // In one long list a further link is said in words.
+          for (const e of extra) if (words[edges.indexOf(e)]) words[edges.indexOf(e)].hidden = true;
+        } else {
+          const root = set(main, 0, 0, 0), bus = root.y + root.h + 14, middle = root.x + root.w / 2;
+          topics_.forEach((id, i) => {
+            height = Math.max(height, stack(id, i * (size + gap), bus + 16, size, i));
+            const to = mine[id], x = to.x + to.w / 2;
+            paths.set(under_.get(id), [[middle, root.y + root.h], [middle, bus], [x, bus], [x, to.y]]);
+          });
+        }
+        cross.innerHTML = side ? "" : extra.map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + ", " + (str(e.label) ? fmt(e.label) : "links to") + ": " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
+        // Further links run down the free lanes and along under all the columns, each at its own height.
+        const tips = new Map();
+        if (side && extra.length) {
+          const floor = height, ends = {};
+          extra.forEach((e, n_) => {
+            const channel = floor + 18 + n_ * 24;
+            const leg = (id) => {
+              const b = mine[id], used = (ends[id] = (ends[id] || 0) + 1) - 1;
+              // The lowest box of a column is reached from below; any other from its side, by the lane.
+              const lowest = id !== main && !Object.entries(mine).some(([o, r]) => o !== id && column[o] === column[id] && r.y > b.y);
+              if (lowest) { const x = b.x + b.w / 2 + used * 12; return [[x, b.y + b.h], [x, channel]]; }
+              const lane = b.x + b.w + 3 + (n_ % 3) * 3, y = b.y + b.h / 2 + used * 6;
+              return [[b.x + b.w, y], [lane, y], [lane, channel]];
+            };
+            const a = leg(str(e.from)), b = leg(str(e.to)).reverse();
+            paths.set(e, [...a, ...b]);
+            const [x, y] = b[b.length - 1], up_ = Math.abs(x - b[b.length - 2][0]) < 0.5;
+            tips.set(e, up_ ? "M" + (x - 4) + " " + (y + 7) + "L" + x + " " + y + "L" + (x + 4) + " " + (y + 7) + "Z" : "M" + (x + 7) + " " + (y - 4) + "L" + x + " " + y + "L" + (x + 7) + " " + (y + 4) + "Z");
+            const word = words[edges.indexOf(e)];
+            if (word) {
+              word.hidden = false;
+              const from = a[a.length - 1][0], to = b[0][0];
+              Object.assign(word.style, { width: "", maxWidth: Math.max(96, Math.abs(to - from) - 16) + "px" });
+              word.style.left = Math.max(0, Math.min(width - word.offsetWidth, (from + to - word.offsetWidth) / 2)) + "px";
+              word.style.top = channel - word.offsetHeight / 2 + "px";
+            }
+            height = channel + 12;
+          });
+        }
+        lines.setAttribute("width", width);
+        lines.setAttribute("height", height);
+        holder.style.height = height + 2 + "px"; // room for the thicker edge of an open box
+        lines.innerHTML = edges.map((e) => {
+          const p = paths.get(e);
+          return "<g>" + (p ? '<path data-from="' + esc(str(e.from)) + '" data-to="' + esc(str(e.to)) + '" d="' + rounded(p) + '"/>' : "") + (tips.has(e) ? '<path class="tip" d="' + tips.get(e) + '"/>' : "") + "</g>";
+        }).join("");
+        linked = edges.map((e, i) => ({ e, parts: [lines.children[i], words[i]].filter(Boolean) }));
+        bring(openId());
+      };
       const connect = () => {
         const width = holder.clientWidth;
         if (!width || width === laid) return;
         laid = width;
+        if (tree) return columns_(width);
         const narrow = width < 420;
         const down = edges.filter((e) => !up.has(e));
         // One child, one parent: that pair is drawn in one column.
@@ -2172,38 +2525,169 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       if (item.graph) safe(drawGraph, item.graph, el(item.part, "div"));
       if (item.words) safe(drawWords, { words: item.words, topic: data.topic, items: data.items }, el(item.part, "div"), true);
     };
-    const show = (moved) => {
-      const item = items[at], last = at === items.length - 1;
-      setProgress(at / items.length);
-      main.innerHTML = act.innerHTML = "";
-      if (finishButton) offerFinish(collectors.length ? "Finish" : "Finish now");
-      // An explore step's picture stays above the questions that follow, until one brings its own.
-      const pictured = item.live || !!item.svg;
-      if (pictured) held = item.kind === "look" && !item.words ? item : null;
-      else if (held) pictureOf(held, main);
-      const box = el(main, "div", "in");
-      const count = !asked.includes(item) ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
-      // A words item may be named after one of its words; the heading must not give it away.
-      const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
-      const meta = [fmt(heading), count].filter(Boolean).join(" · ");
-      if (meta) el(box, "p", "meta", meta);
-      if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
-      item.blocks.forEach((b) => showBlock(box, b));
-      const own_ = () => { if (pictured && (item.live || item.kind === "look")) pictureOf(item, box); };
-      const next = () => { at++; if (at < items.length) show(true); else finish(); };
-      const onward = () => {
-        // Nothing was asked and nothing was marked, so there is nothing to finish.
-        if (last && !asked.length && !marks.length && !collectors.length) return;
-        const b = button(act, last ? "Finish" : "Next", "go", next);
-        // One Finish on screen is enough.
-        if (last && finishButton) finishButton.hidden = true;
-        b.focus({ preventScroll: true });
+    // A field to type in, with its Check beside it; Enter checks too.
+    const askLine = (parent, label_, check) => {
+      const row = el(parent, "div", "ask"), input = el(row, "input");
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("aria-label", label_);
+      input.placeholder = label_;
+      const go = () => { if (input.value.trim()) check(input.value); };
+      button(row, "Check", "go", go);
+      input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+      return { row, input };
+    };
+
+    // Learn the list, recall it with the letters, then from a blank list. A dropped name comes back until it is typed.
+    // Only the first blank list is scored, one name at a time.
+    const recall = (item, ui) => {
+      const { box, act, onward } = ui, names = item.names, n = names.length;
+      const at_ = el(box, "div", "mnem");
+      let stage = "learn", queue = [], k = 0, first = {}, got = {}, shown = false, missed = false, msg = "", scored = false, finished = false;
+      const dropped = {};
+      const start = (next) => { stage = next; queue = names.map((x, i) => i); k = 0; first = {}; got = {}; shown = missed = false; msg = ""; draw(true); };
+      const table = (cell, now) => {
+        const list_ = el(at_, "ol", "mn");
+        list_.style.gridTemplateRows = "repeat(" + Math.ceil(n / 2) + ",auto)";
+        names.forEach((x, i) => el(list_, "li", i === now ? "now" : "", "<b>" + cell(i)[0] + "</b><span>" + cell(i)[1] + "</span>"));
       };
-      const settle = (ok) => {
-        item.done = true;
-        setProgress((at + 1) / items.length);
-        return mark(item.name, ok);
+      const full = (marked) => table((i) => [esc(item.letters[i]), fmt(names[i][0]) + (marked.includes(i) ? " <small>dropped</small>" : "")]);
+      const tally = (d, how) => n - d.length + " of " + n + " first try, " + how;
+      const advance = () => {
+        const i = queue[k];
+        if (!(i in first)) first[i] = true;
+        if (missed) { queue.push(i); delete got[i]; }
+        k++;
+        shown = missed = false;
+        if (k < queue.length) return;
+        dropped[stage] = names.map((x, j) => j).filter((j) => !first[j]);
+        msg = "";
+        const blank = stage === "blank";
+        stage = blank ? "end" : "mid";
+        if (blank && !scored) {
+          scored = true;
+          ui.pairs(names.map((x, j) => first[j]));
+          finished = true;
+        }
       };
+      const draw = (focus) => {
+        at_.innerHTML = "";
+        const meta = (t) => el(at_, "p", "meta", t);
+        if (stage === "learn") {
+          if (item.device) el(at_, "p", "device", fmt(item.device));
+          if (item.device) meta("Each first letter is one name.");
+          full([]);
+          button(el(at_, "div", "bar"), "Hide the names and recall", "go", () => start("letters"));
+        } else if (stage === "mid") {
+          meta("With letters");
+          el(at_, "h3", "", tally(dropped.letters, "with letters"));
+          el(at_, "p", "", (dropped.letters.length ? "The dropped ones are marked." : "Nothing dropped.") + " Next, no letters.");
+          button(el(at_, "div", "bar"), "Recall from a blank list", "go", () => start("blank"));
+          full(dropped.letters);
+        } else if (stage === "end") {
+          const b = dropped.blank;
+          el(at_, "h3", "", tally(b, "from a blank list"));
+          if (dropped.letters) el(at_, "p", "meta", tally(dropped.letters, "with letters") + ".");
+          el(at_, "p", "", b.length ? "Still to learn: " + b.map((j) => fmt(names[j][0])).join(", ") + "." : "Nothing dropped from the blank list.");
+          const bar_ = el(at_, "div", "bar");
+          button(bar_, "Recall the blank list again", "", () => start("blank"));
+          button(bar_, "Look at the list again", "", () => { stage = "learn"; draw(); });
+          full(b);
+        } else {
+          const cur = queue[k], letters = stage === "letters";
+          meta(letters ? "With letters" : "Blank list");
+          el(at_, "p", "say", esc(msg || "Type number " + (cur + 1) + " from memory.")).setAttribute("role", "status");
+          meta("Now number " + (cur + 1) + (k >= n ? ", one you dropped" : " of " + n) + (letters ? ", starts with " + esc(item.letters[cur]) : ""));
+          const line = askLine(at_, "Type the name", (typed) => {
+            const how = recalled(names, cur, typed);
+            if (how === "exact" || how === "close") {
+              got[cur] = true;
+              msg = how === "close" ? "Right. It is spelled " + names[cur][0] + "." : "Right.";
+              advance();
+            } else {
+              first[cur] = false;
+              missed = true;
+              msg = (how === "other" ? "That one belongs elsewhere in the list." : "Not that one.") + " Try again. It comes back at the end.";
+            }
+            draw(true);
+          });
+          button(line.row, shown ? "Carry on" : "Show it", "", () => {
+            if (shown) { msg = ""; advance(); } else { shown = missed = true; first[cur] = false; msg = "Read it, then carry on. It comes back at the end."; }
+            draw(true);
+          });
+          table((i) => [letters ? esc(item.letters[i]) : i + 1, i === cur ? (shown ? fmt(names[i][0]) + " <small>shown</small>" : "<em>your turn</em>") : got[i] ? fmt(names[i][0]) : ""], cur);
+          if (focus) line.input.focus({ preventScroll: true });
+        }
+        if (finished) { finished = false; act.innerHTML = ""; onward(); }
+      };
+      keys = { pick: () => null };
+      draw();
+    };
+
+    // One step at a time: the first try at each step is the answer apto keeps.
+    const work = (item, ui) => {
+      const { box, onward, settle } = ui, n = item.list.length;
+      item.given.forEach((g) => el(box, "p", "meta", fmt(g)));
+      const at_ = el(box, "div", "work");
+      let k = 0, msg = "", hinted = false, typed_ = "", wrong = 0;
+      const value = (step) => {
+        const choices = list(step.choices).map(textOf);
+        return choices.length ? choices[indexOf(choices, step.answer)] : str(flat(step.answer != null ? step.answer : step.accept)[0]) + (step.unit ? " " + str(step.unit) : "");
+      };
+      const on = () => { k++; wrong = 0; hinted = false; msg = typed_ = ""; };
+      const check = (given, focus) => {
+        const step = item.list[k], says = stepSays(step, given);
+        typed_ = str(given);
+        if (says === null) msg = "Type a number, such as 2.50.";
+        else {
+          if (item.tried === k) { item.tried++; ui.step(step, !says); }
+          msg = says ? says + " Try again." : "";
+          if (says) wrong++;
+          else on();
+        }
+        draw(focus);
+      };
+      const draw = (focus) => {
+        at_.innerHTML = "";
+        const done_ = k >= n;
+        if (done_ && item.end) el(at_, "p", "q", fmt(item.end));
+        if (k) {
+          el(at_, "div", "lab", done_ ? "Your working" : "Done so far");
+          const rows = el(at_, "div", "list");
+          for (const step of item.list.slice(0, k)) el(rows, "div", "", "<span>" + fmt(step.ask) + (step.how ? '<span class="how">' + fmt(step.how) + "</span>" : "") + '</span><span class="val">' + fmt(value(step)) + "</span>");
+        }
+        if (done_) {
+          item.done = true;
+          onward();
+          return;
+        }
+        const step = item.list[k], choices = list(step.choices).map(textOf);
+        const now = el(at_, "div", "box");
+        el(now, "p", "meta", "Step " + (k + 1) + " of " + n + (step.unit && !choices.length ? ", answer in " + fmt(step.unit) : ""));
+        el(now, "p", "", "<b>" + fmt(step.ask) + "</b>");
+        let line, row;
+        if (choices.length) {
+          row = el(now, "div", "ask");
+          choices.forEach((c, j) => button(row, fmt(c), "", () => check(j, true)));
+        } else {
+          line = askLine(now, step.unit ? "Number, in " + str(step.unit) : "Your answer", (v) => check(v, true));
+          line.input.value = typed_;
+          row = line.row;
+        }
+        // After two wrong tries the step can be filled in; the first try was already counted as missed.
+        if (wrong >= 2) button(row, "Show me", "", () => { on(); draw(true); });
+        if (step.hint && !hinted) button(row, "Hint", "", () => { typed_ = line ? line.input.value : ""; hinted = true; draw(true); });
+        if (msg) el(now, "p", "say", fmt(msg)).setAttribute("role", "status");
+        if (hinted) el(now, "p", "hint", "Hint: " + fmt(step.hint));
+        if (focus && line) line.input.focus({ preventScroll: true });
+      };
+      keys = { pick: () => null };
+      draw();
+    };
+
+    // One question, wherever it stands: ui says where to draw it and what an answer does.
+    const ask = (item, ui, moved) => {
+      const { box, act, settle, onward, next } = ui, own_ = ui.own;
       const explain = (lead) => {
         if (lead || item.why) el(box, "p", "say in", (lead ? "<b>" + lead + "</b> " : "") + fmt(item.why));
       };
@@ -2222,7 +2706,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         picks.forEach((b) => { b.onclick = () => { picks.forEach((o) => o.setAttribute("aria-pressed", String(o === b))); tell(); }; });
         if (!choices) tell();
         keys = { pick: (n) => picks[n], enter: null };
-        if (!item.words) setProgress((at + 1) / items.length);
+        if (!item.words) ui.seen();
         onward();
         hint();
         return;
@@ -2248,6 +2732,8 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
 
       el(box, "p", "q", fmt(item.q));
       own_();
+      if (item.kind === "mnemonic") return recall(item, ui);
+      if (item.kind === "steps") return work(item, ui);
       if (item.kind === "typed") {
         const row = el(box, "div", "type"), input = el(row, "input");
         input.setAttribute("aria-label", item.form || "Your answer");
@@ -2271,6 +2757,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
               input.className = "ok";
               mine.remove();
               el(box, "p", "hint in", "Counted as right.");
+              ui.corrected();
             });
           }
         });
@@ -2361,9 +2848,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
           });
           act.innerHTML = "";
           explain(oks.every(Boolean) ? "Right." : oks.filter(Boolean).length + " of " + oks.length + " right.");
-          setProgress((at + 1) / items.length);
-          item.done = true;
-          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok, item.whole || item));
+          ui.pairs(oks);
           onward();
           keys = { pick: () => null };
         });
@@ -2409,7 +2894,11 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
           if (is || mine) el(b, "span", "tag", is ? (mine ? "Your pick, correct" : "Correct answer") : "Your pick");
         });
         act.innerHTML = "";
-        explain(ok ? "Right." : "Not quite.");
+        if (item.whyNot) {
+          const why = el(box, "div", "why in", "<h3>" + (ok ? "Right." : "Not this one.") + "</h3>");
+          for (const i of picked) if (!item.right.includes(i) && item.whyNot[i]) el(why, "p", "", fmt(item.whyNot[i]));
+          if (item.why) el(why, "p", ok ? "" : "then", fmt(item.why));
+        } else explain(ok ? "Right." : "Not quite.");
         settle(ok);
         onward();
         keys = { pick: () => null };
@@ -2426,6 +2915,52 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       const check = many ? button(act, "Check", "go", () => { if (picked.size) grade(); }) : null;
       keys = { pick: (n) => buttons[n], enter: check };
       hint();
+    };
+
+    const show = (moved) => {
+      const item = items[at], last = at === items.length - 1;
+      setProgress(at / items.length);
+      progressBox.style.visibility = item.essay ? "hidden" : "";
+      main.innerHTML = act.innerHTML = "";
+      if (finishButton) offerFinish(collectors.length ? "Finish" : "Finish now");
+      // An explore step's picture stays above the questions that follow, until one brings its own.
+      const pictured = item.live || !!item.svg;
+      if (pictured) held = item.kind === "look" && !item.words ? item : null;
+      else if (held) pictureOf(held, main);
+      const box = el(main, "div", "in");
+      const count = !asked.includes(item) ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
+      // A words item may be named after one of its words; the heading must not give it away.
+      const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
+      const meta = [fmt(heading), count].filter(Boolean).join(" · ");
+      if (meta) el(box, "p", "meta", meta);
+      if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
+      item.blocks.forEach((b) => showBlock(box, b));
+      const next = () => { at++; if (at < items.length) show(true); else finish(); };
+      const onward = () => {
+        // Nothing was asked and nothing was marked, so there is nothing to finish.
+        if (last && !asked.length && !marks.length && !collectors.length) return;
+        const b = button(act, last ? "Finish" : "Next", "go", next);
+        // One Finish on screen is enough.
+        if (last && finishButton) finishButton.hidden = true;
+        b.focus({ preventScroll: true });
+      };
+      const settle = (ok) => {
+        item.done = true;
+        setProgress((at + 1) / items.length);
+        return mark(item.name, ok);
+      };
+      ask(item, {
+        box, act, settle, onward, next,
+        own: () => { if (pictured && (item.live || item.kind === "look")) pictureOf(item, box); },
+        seen: () => setProgress((at + 1) / items.length),
+        pairs: (oks) => {
+          setProgress((at + 1) / items.length);
+          item.done = true;
+          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok, item.kind === "match" ? item.whole || item : undefined));
+        },
+        corrected: () => {},
+        step: (step, ok) => { const t = clean(step.topic) || item.name; ideas.add(t); mark(t, ok); },
+      }, moved);
     };
 
     // 1 to 9 or A to I picks, Enter goes on. A focused button or box already handles its own Enter.
@@ -2547,7 +3082,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
   };
   // Every item that reads on its own is kept; the rest is counted, never guessed.
   const salvage = (text) => {
-    const starts = /\{\s*["']?(q|question|prompt|topic|choices|front|type|words|pairs|order|map|graph|draw)["']?\s*:/g;
+    const starts = /\{\s*["']?(q|question|prompt|topic|choices|front|type|words|pairs|order|map|graph|draw|mnemonic|steps|grade|essay)["']?\s*:/g;
     const items = [];
     let unread = 0, first = -1, found;
     while ((found = starts.exec(text))) {
