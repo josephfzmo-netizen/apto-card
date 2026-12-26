@@ -207,7 +207,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 & .plan .day:first-child{border-top:0}
 & .plan .day>b{font-weight:600;line-height:20px;padding:12px 0;overflow-wrap:break-word}
 & .plan .day>div{display:flex;flex-wrap:wrap;column-gap:20px}
-& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:anywhere}
+& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:break-word}
 @media (max-width:520px){& .plan .day{grid-template-columns:minmax(0,1fr)}& .plan .day>b{padding:8px 0 0}}
 & canvas{display:block;max-width:100%}
 & .stage{position:relative;margin:0 0 4px}
@@ -774,6 +774,22 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (want.length < 2 || want.length > 8 || !want.every((p) => /\p{L}/u.test(p) && p.length < 40) || want.every((p) => p.length < 2)) return false;
     return parts(typed).sort().join("\n") === want.sort().join("\n");
   };
+  // Two or more words: a, an, the and a leading "it", "they", "it is", "to" may differ. Every other word, in its order, may not.
+  // An "A" that names something (vitamin A, type A blood) is a word like any other; numbers and maths are never read this way.
+  const wordsRight = (typed, accept, item) => {
+    if (str(item.unit) || ![typed, accept].every((s) => /^[\p{L}\s.,;:'’!?-]+$/u.test(s) && !/\s-|-\s/.test(s))) return false;
+    const letter = [typed, accept].some((s) => /\S\s+A(?!\p{L})/u.test(s));
+    const split = (s) => s.split(/[\s,;:.!?]+/).filter(Boolean);
+    if (split(typed).length < 2 && split(accept).length < 2) return false;
+    const core = (s) => {
+      const w = split(s).map((x) => plain(x, item.caseSensitive === true));
+      if (/^(it|they)$/i.test(w[0])) { w.shift(); if (/^(is|are)$/i.test(w[0])) w.shift(); }
+      else if (/^(it['’]s|to)$/i.test(w[0])) w.shift();
+      return w.filter((x, i) => !/^(a|an|the)$/i.test(x) || (/^a$/i.test(x) && (letter || i === w.length - 1))).join(" ");
+    };
+    const want = core(accept);
+    return want !== "" && core(typed) === want;
+  };
   const typedRight = (typed, item) => {
     const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
     const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
@@ -781,7 +797,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return item.accept.some((a) => {
       const chem = chemRight(str(typed), str(a), item);
       if (chem != null) return chem;
-      if (listRight(str(typed), str(a), item)) return true;
+      if (listRight(str(typed), str(a), item) || wordsRight(str(typed), str(a), item)) return true;
       const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
       const n = number(mine), m = number(want);
       return mine !== "" && ((n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want) || sameValue(str(typed), str(a), item));
@@ -1638,7 +1654,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
     // ---------- score and the one result line
     const marks = [], collectors = [], ideas = new Set();
-    let done = false, finishButton = null;
+    let done = false, finishButton = null, told = 0;
     const setProgress = (n) => { progress.style.transform = "scaleX(" + Math.max(0, Math.min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
       if (!finishButton) finishButton = button(bar, "", "", () => finish());
@@ -1661,7 +1677,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
     const finish = () => {
       if (done) return;
-      const all = marks.concat(...collectors.map((c) => c()));
+      // Answers already sent are never sent again.
+      const all = marks.slice(told).concat(...collectors.map((c) => c()));
       // A null is a word left blank: it counts in the total, and is never called right or wrong.
       const results = all.filter((x) => x[1] !== null);
       if (!results.length) {
@@ -1739,6 +1756,17 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           if (D.execCommand("copy")) copy.textContent = "Copied";
         });
       };
+      // A map is not a dead end: back to it with its scores, to answer more.
+      if (data.map && !items.length && !collectors.length) button(actions, top.querySelector(".plan") ? "Back to the plan" : "Back to the map", "", () => {
+        told = marks.length;
+        done = false;
+        main.innerHTML = "";
+        top.hidden = bar.hidden = false;
+        finishButton.remove();
+        finishButton = null;
+        progressBox.style.visibility = "";
+        setProgress(0);
+      });
       const send = () => {
         try {
           const sent = W.openai.sendFollowUpMessage({ prompt: line });
@@ -1838,7 +1866,20 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // An arrow that names a box nobody listed gets the box.
       for (const e of written) for (const id of [str(e.from), str(e.to)]) if (!nodes.has(id)) add(id, id, "");
       if (!nodes.size) return;
-      const edges = written.filter((e) => str(e.from) !== str(e.to));
+      const every = written.filter((e) => str(e.from) !== str(e.to));
+      // Three or more cross links of one word into one box would be a bundle: one is drawn and the others are named in one
+      // note. A link that is a box's only one is not a cross link, and stays.
+      const alike = new Map();
+      for (const e of every) if (str(e.label)) {
+        const key = str(e.to) + "\n" + str(e.label).toLowerCase();
+        alike.set(key, (alike.get(key) || []).concat(e));
+      }
+      const folded = [...alike.values()].map((same_) => {
+        const spare = same_.filter((e) => every.some((o) => !same_.includes(o) && (str(o.from) === str(e.from) || str(o.to) === str(e.from))));
+        return spare.length === same_.length ? spare.slice(1) : spare;
+      }).filter((spare) => spare.length > 1);
+      const gone = new Set(folded.flat());
+      const edges = every.filter((e) => !gone.has(e));
       // Depth first from the boxes nothing points to: a link back to a box still open closes a loop and is drawn upward.
       const state = {}, up = new Set();
       const visit = (id) => {
@@ -1901,7 +1942,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const kids = (id) => [...under_].filter(([, e]) => e && str(e.from) === id).map(([kid]) => kid);
       const tree = exam && starts.length < 2 && under_.size === nodes.size && kids(start_).length > 1;
       if (tree) main = start_;
-      const extra = tree ? edges.filter((e) => under_.get(str(e.to)) !== e) : [];
+      let extra = tree ? edges.filter((e) => under_.get(str(e.to)) !== e) : [];
       const known = exam ? [...nodes.values()].filter((n) => n.level) : [];
       if (known.length) el(part, "p", "meta count", known.filter(isSolid).length + " of " + known.length + " solid");
       const holder = el(part, "div", exam ? "map exam" : "map");
@@ -1910,7 +1951,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const at = {};
       const rest = el(part, "div", "meta");
       // A link from a box to itself has no line; its words are listed.
-      rest.innerHTML = written.filter((e) => str(e.from) === str(e.to) && str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("");
+      rest.innerHTML = written.filter((e) => str(e.from) === str(e.to) && str(e.label)).map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + " → " + fmt(nodes.get(str(e.to)).label) + ": " + fmt(e.label) + "</p>").join("") +
+        folded.map((spare) => "<p>Also linked to " + fmt(nodes.get(str(spare[0].to)).label) + " (" + fmt(spare[0].label) + "): " + spare.map((e) => fmt(nodes.get(str(e.from)).label)).join(", ") + "</p>").join("");
       const cross = el(part, "div", "cross meta");
       const about = el(part, "div", "about");
       about.hidden = true;
@@ -2008,7 +2050,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         for (const text of [n.other, n.note, ...n.facts]) if (text) el(about, "p", "", fmt(text));
         if (n.where) el(about, "p", "meta", "In your notes: " + fmt(n.where));
         // A link without words is only the line already on the map.
-        for (const e of edges) if (str(e.label) && (str(e.from) === id || str(e.to) === id)) el(about, "p", "meta", fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label) + " " + fmt(nodes.get(str(e.to)).label));
+        for (const e of every) if (str(e.label) && (str(e.from) === id || str(e.to) === id)) el(about, "p", "meta", fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label) + " " + fmt(nodes.get(str(e.to)).label));
         if (!n.quiz.length) return;
         const over = n.quiz.every((item) => item.done);
         // A second run is new answers beside the first ones; what the box says is the latest run.
@@ -2036,7 +2078,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             about.scrollIntoView({ block: "nearest" });
             return;
           }
-          const links = edges.filter((e) => str(e.from) === id || str(e.to) === id)
+          const links = every.filter((e) => str(e.from) === id || str(e.to) === id)
             .map((e) => "<p class=meta>" + fmt(nodes.get(str(e.from)).label) + " " + fmt(e.label || "leads to") + " " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
           about.innerHTML = "<b>" + fmt(n.label) + "</b><p>" + fmt(n.note) + "</p>" + links;
           about.className = "about in";
@@ -2051,11 +2093,23 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const words = edges.map((e) => (str(e.label) ? el(holder, "span", "edge", fmt(e.label)) : null));
       let laid = 0;
       // The tree: topics side by side when each column is wide enough to read, else one indented list.
+      // The narrowest a box can be with every word whole.
+      const least = (b) => {
+        Object.assign(b.style, { width: "min-content", minWidth: "0", maxWidth: "none" });
+        const w = b.offsetWidth + 1; // offsetWidth rounds a fraction of a pixel away
+        b.style.width = "";
+        return w;
+      };
+      // Every box with how deep it hangs under this one.
+      const hung = (id, d) => [[id, d], ...kids(id).flatMap((kid) => hung(kid, d + 1))];
       const columns_ = (width) => {
-        const gap = 12, step = 16, topics_ = kids(main);
+        const gap = 12, topics_ = tree ? kids(main) : [];
+        const tops_ = tree ? [main] : [...under_].filter(([, e]) => !e).map(([id]) => id);
         // With further links every column keeps a free lane at its right.
         const size = (width - gap * (topics_.length - (extra.length ? 0 : 1))) / topics_.length;
-        const side = size >= 130;
+        const side = tree && size >= 130 && topics_.every((id) => hung(id, 0).every(([box, d]) => least(at[box]) <= size - d * 16));
+        // In one long list the indent gets smaller before a word would have to break.
+        const step = side ? 16 : Math.max(6, Math.min(width < 300 ? 10 : 16, ...tops_.flatMap((id) => hung(id, 0)).filter(([, d]) => d).map(([box, d]) => Math.floor((width - least(at[box])) / d))));
         const mine = {}, paths = new Map(), column = {};
         const set = (id, x, y, w) => {
           const word = words[edges.indexOf(under_.get(id))];
@@ -2085,7 +2139,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         };
         let height = 0;
         if (!side) {
-          height = stack(main, 0, 0, width, 0);
+          for (const id of tops_) height = stack(id, 0, height ? height + 8 : 0, width, 0);
           // In one long list a further link is said in words.
           for (const e of extra) if (words[edges.indexOf(e)]) words[edges.indexOf(e)].hidden = true;
         } else {
@@ -2142,6 +2196,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         laid = width;
         if (tree) return columns_(width);
         const narrow = width < 420;
+        cross.innerHTML = "";
+        for (const w of words) if (w) Object.assign(w, { hidden: false }).style.width = "";
         const down = edges.filter((e) => !up.has(e));
         // One child, one parent: that pair is drawn in one column.
         const straight = (e) => !up.has(e) && down.filter((o) => str(o.from) === str(e.from)).length === 1 && down.filter((o) => str(o.to) === str(e.to)).length === 1;
@@ -2149,8 +2205,22 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const degree = (id) => Math.max(links.filter((l) => (l.up ? l.to : l.from) === id).length, links.filter((l) => (l.up ? l.from : l.to) === id).length);
         // Measured as they will be drawn: words wrap, and nothing is ever made smaller.
         const many = nodes.size > 1 ? (narrow ? 142 : 170) : width;
+        // A map that cannot fit with its words whole becomes one list, its further links said in words.
+        const listed = () => {
+          for (const id of [start_, ...nodes.keys()]) if (!under_.has(id)) {
+            under_.set(id, null);
+            for (let grew = true; grew; ) {
+              grew = false;
+              for (const e of edges) if (under_.has(str(e.from)) && !under_.has(str(e.to))) { under_.set(str(e.to), e); grew = true; }
+            }
+          }
+          extra = edges.filter((e) => under_.get(str(e.to)) !== e);
+          columns_(width);
+        };
+        // A box is as wide as its longest word needs, so no word breaks.
+        const whole = new Map([...nodes.keys()].map((id) => [id, Math.min(width, least(at[id]))]));
         for (const [id] of nodes) {
-          at[id].style.maxWidth = Math.max(many, 24 + 14 * (degree(id) - 1)) + "px";
+          at[id].style.maxWidth = Math.max(many, whole.get(id), 24 + 14 * (degree(id) - 1)) + "px";
           at[id].style.minWidth = Math.min(width, Math.max(narrow ? 72 : 96, 24 + 14 * (degree(id) - 1))) + "px";
         }
         for (const w of words) if (w) w.style.maxWidth = (narrow ? 100 : 112) + "px";
@@ -2159,6 +2229,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const graph = layered(ids, links, (id) => measure(at[id]), (l) => measure(l.label), width);
         // A map with more lanes than the card is wide scrolls sideways; its words stay full size.
         const wide = Math.max(width, ...graph.ranks.map(room));
+        if (wide > width) return listed();
         const out = placed(graph, wide);
         lines.setAttribute("width", out.width);
         lines.setAttribute("height", out.height);
