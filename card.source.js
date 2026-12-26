@@ -762,6 +762,18 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     }
     return item.unit ? "In " + item.unit : "";
   };
+  // A list of names is right in any order, every part once. Where the question or form says order matters, and for numbers,
+  // points and maths, the answer is only read as written.
+  const IN_ORDER = /order|sequence|sequential|\bsteps?\b|\brank|arrange|first|last|then\b|follow|small|larg|ascend|descend|increas|decreas|highest|lowest|earli|lates|oldest|newest|chronolog|timeline|pathway|\bfrom\b.*\bto\b|respectiv|reverse|coordinate|interval|vector|matri|ordered|strand|codon|complement|spell/i;
+  const JOINS = /\s*(?:[,;\n&]|\band\b|\s\+\s|(?<=[\p{L}\p{N})])\+(?=[\p{L}(]))\s*/iu;
+  const listRight = (typed, accept, item) => {
+    if (str(item.unit) || IN_ORDER.test(str(item.q) + " " + str(item.form)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
+    const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true)).filter(Boolean);
+    const want = parts(accept);
+    // Names only: two to eight of them, each a few words with a letter in it.
+    if (want.length < 2 || want.length > 8 || !want.every((p) => /\p{L}/u.test(p) && p.length < 40) || want.every((p) => p.length < 2)) return false;
+    return parts(typed).sort().join("\n") === want.sort().join("\n");
+  };
   const typedRight = (typed, item) => {
     const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
     const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
@@ -769,6 +781,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return item.accept.some((a) => {
       const chem = chemRight(str(typed), str(a), item);
       if (chem != null) return chem;
+      if (listRight(str(typed), str(a), item)) return true;
       const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
       const n = number(mine), m = number(want);
       return mine !== "" && ((n != null && m != null ? Math.abs(n - m) <= slack + Math.abs(m) * 1e-9 : mine === want) || sameValue(str(typed), str(a), item));
@@ -1908,7 +1921,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const rows = el(plan, "div", "days");
         for (const [day, ids] of days) {
           const row = el(rows, "div", "day");
-          el(row, "b", "", fmt(day));
+          // "Dec 25 — Foundations": the row lists its topics, so only the day is kept. A range of days stays whole.
+          el(row, "b", "", fmt(day.replace(/(\s+[-–—]\s+|—)(?!\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).*$/i, "") || day));
           const names = el(row, "div");
           // The name opens the box's own panel; a second press leaves it open.
           for (const id of ids) button(names, fmt(nodes.get(id).label), "", () => (open === at[id] ? about.scrollIntoView({ block: "nearest" }) : at[id].click()));
