@@ -70,166 +70,166 @@
 
   // "&" stands for #apto-card. Element rules use :where so whatever ChatGPT draws can restyle them, while the host's own element colours lose.
   const CSS = `
-html,body{background:transparent!important;margin:0!important;padding:0!important}
-&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:var(--ap-acc);__HOST__}
-& *{box-sizing:border-box}
-& [hidden]{display:none!important}
-div:where(&) :is(h1,h2,h3,h4,h5,h6,p,li,div,span,label,small,b,i){color:inherit;font-family:inherit;letter-spacing:normal}
-div:where(&) :is(h1,h2,h3,h4,p){margin:8px 0}
-div:where(&) :is(button,input,select,textarea),div:where(&) button:hover{font:500 14.5px/20px Inter,system-ui,sans-serif;color:var(--ap-ink);background:transparent;border:1px solid var(--ap-line);border-radius:999px;min-height:44px;padding:8px 18px;margin:0;max-width:100%}
-div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-size:16px}
-& button{cursor:pointer;transition:transform .12s ease-out,opacity .12s ease-out}
-& button:active{transform:scale(.97)}
-& :focus-visible{outline:2px solid var(--ap-acc);outline-offset:2px}
-& input:focus{border-color:var(--ap-acc)}
-div:where(&) input:is([type=range],[type=checkbox],[type=radio]){min-height:0;padding:0;margin:4px 6px 4px 0;border:0;border-radius:0;background:none;vertical-align:middle;accent-color:var(--ap-acc)}
-div:where(&) input[type=range]{display:block;width:100%;height:24px;margin:8px 0}
-div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}
-& .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
-& .head svg{display:block;flex:none}
-& .mode::after{content:"";position:absolute;inset:-4px}
-& .mode{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font-size:13px}
-& .prog{height:4px;border-radius:4px;background:var(--ap-track);overflow:hidden;margin:12px 0 16px}
-& .prog i{display:block;height:4px;background:var(--ap-acc);transform:scaleX(0);transform-origin:left;transition:transform .24s cubic-bezier(.2,.7,.2,1)}
-& .prog.off{background:transparent}
-& .meta{color:var(--ap-mu);font-size:13px;line-height:17px;margin:0 0 6px;font-variant-numeric:tabular-nums}
-& .q{font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.015em;margin:0 0 14px}
-& .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-& .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-radius:10px;text-align:left;padding:10px 14px;font-weight:400;font-size:15px}
-& .opt:hover{border-color:var(--ap-acc)}
-& .key{flex:none;width:16px;color:var(--ap-mu);font-size:13px;font-weight:500}
-& .tx{flex:1;min-width:0}
-& .tag{flex:none;color:var(--ap-mu);font-size:12px;font-weight:500}
-& .opt[aria-pressed=true]{border-color:var(--ap-acc);background:var(--ap-card)}
-& .opt.ok{border:2px solid var(--ap-acc);background:var(--ap-card)}
-& .opt.no{border:2px dashed var(--ap-mu)}
-& .say{margin:14px 0 0}
-& .hint{margin:12px 0 0;color:var(--ap-mu)}
-& .type{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-& .type input{flex:1 1 200px;min-width:0}
-& .flip{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;min-height:168px;border-radius:20px;background:var(--ap-card);padding:24px;text-align:center;font-size:22px;line-height:30px;font-weight:300;letter-spacing:-.015em}
-& .back{display:block;width:100%;border-top:1px solid var(--ap-line);padding-top:14px;font-size:16px;line-height:26px;font-weight:400;letter-spacing:0}
-& .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
-& .bar:empty,& .act:empty{display:none}
-& .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-& .fin{margin-left:auto}
-& .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}
-& .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}
-& .pic svg{max-width:100%;height:auto}
-& .draw{contain:layout paint;overflow-clip-margin:4px}
-& >.head svg{width:24px!important;height:24px!important;margin:0!important;padding:0!important}
-& >.head .mode svg{width:16px!important;height:16px!important}
-& >.head button{width:auto!important;height:auto!important;margin:0!important;padding:0 14px!important;font-size:13px!important}
-& >.bar button{width:auto!important;height:auto!important;min-height:44px!important;padding:8px 18px!important;font-size:15px!important}
-& .opts>.opt:not(.draw *){width:100%!important;min-height:48px!important;margin:0!important;padding:10px 14px!important;font-size:15px!important}
-& :is(.pic,.draw) :is(svg,img){max-width:100%;max-height:380px;margin-left:auto;margin-right:auto}
-& :is(.pic,.draw) img{display:block;object-fit:contain}
-@media (max-width:520px){& :is(.pic,.draw) :is(svg,img){max-height:300px}}
-& .ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-& .it{display:flex;align-items:center;gap:8px;border:1px solid var(--ap-line);border-radius:10px;padding:3px 4px 3px 6px;min-height:52px;cursor:grab;user-select:none}
-& .it .tx{flex:1}
-& .grip{flex:none;touch-action:none;color:var(--ap-mu);padding:12px 10px}
-div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}
-& .it.drag{border-color:var(--ap-acc);background:var(--ap-card)}
-& .it.ok{border:2px solid var(--ap-acc);background:var(--ap-card);cursor:default}
-& .it.no{border:2px dashed var(--ap-mu);cursor:default}
-& .it .tag{padding-right:8px}
-& .match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
-& .match .opt{flex-wrap:wrap;gap:4px 8px}
-& .match .tx{flex:1 0 auto}
-& .match .tag{flex:0 1 auto}
-& .opt.sel{border:2px solid var(--ap-acc)}
-& .part{margin:0 0 20px}
-& .score{font-size:44px;line-height:48px;font-weight:300;letter-spacing:-.03em;margin:4px 0 16px;font-variant-numeric:tabular-nums}
-& .lab{color:var(--ap-mu);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}
-& .list{border:1px solid var(--ap-line);border-radius:16px;overflow:hidden}
-& .list div{padding:11px 16px;border-top:1px solid var(--ap-line)}
-& .list div:first-child{border-top:0}
-& .note{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:16px 0 0}
-& .line{user-select:all;background:var(--ap-card);border-radius:10px;padding:10px 14px;margin:8px 0 0;font-size:13.5px}
-& .xw{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:flex-start}
-& .grid{display:grid;gap:2px;flex:0 1 auto;max-width:100%}
-& .sq{position:relative;min-width:0}
-& .sq input{display:block;width:100%;height:100%;aspect-ratio:1;min-height:0;padding:0;border-radius:6px;text-align:center;text-transform:uppercase;font-weight:500;background:var(--ap-card)}
-& .sq small{position:absolute;left:2px;top:1px;font-size:9px;line-height:9px;color:var(--ap-mu);pointer-events:none}
-& .clues{flex:1 1 220px;min-width:0}
-& .clues p{margin:4px 0}
-& .clues .lab:first-child{margin-top:0}
-& .clues input{width:100%;margin:4px 0 8px;text-transform:uppercase}
-& input.ok{border:2px solid var(--ap-acc)}
-& input.no{border:2px dashed var(--ap-ink);text-decoration:line-through}
-& .map{position:relative;overflow-x:auto;overflow-y:hidden}
-& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:none;stroke:var(--ap-mu);stroke-width:1.2;stroke-linejoin:round}
-& .map svg .tip{fill:var(--ap-mu)}
-& .map svg g.on{stroke:var(--ap-ink)}
-& .map svg g.on .tip{fill:var(--ap-ink)}
-& .map.near :is(svg g,.edge,.node):not(.on){opacity:.25}
-div:where(&) .map button.node:is(*,:hover){position:absolute;left:0;top:0;width:max-content;border-radius:12px;background:var(--ap-card);font-size:14px;line-height:18px;padding:9px 12px;text-align:center;overflow-wrap:break-word}
-div:where(&) .map button.main:is(*,:hover){border-color:var(--ap-acc)}
-div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-acc)}
-& .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:var(--ap-bg);color:var(--ap-mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}
-& .edge.on{color:var(--ap-ink)}
-& .lv{display:block;font-size:13px;line-height:17px;color:var(--ap-mu);text-wrap:balance}
-div:where(&) .map.exam button.main:is(*,:hover){border-color:var(--ap-line);font-size:17px;line-height:22px;font-weight:600}
-div:where(&) .map.exam button.solid:is(*,:hover){border:2px solid var(--ap-acc)}
-div:where(&) .map.exam button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-ink)}
-& .map.exam .edge{font-size:13px}
-& .count{margin:0 0 10px}
-& .cross:not(:empty){margin-top:12px}
-& .why{border:1px solid var(--ap-line);border-radius:16px;padding:10px 16px;margin-top:14px}
-& .why .then{color:var(--ap-mu);font-size:13.5px;line-height:20px}
-div:where(&) :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}
-& .device{font-size:20px;line-height:30px;font-weight:300}
-& .mn{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:24px}
-div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:1px solid var(--ap-line)}
-& .mn li b{flex:none;width:24px;font-weight:600;color:var(--ap-mu);font-variant-numeric:tabular-nums}
-& .mn li.now{border-bottom-color:var(--ap-acc);background:var(--ap-card)}
-& .mn li.now :is(b,em){color:var(--ap-acc)}
-& .mn :is(em,small){font-style:normal;color:var(--ap-mu);font-size:13px}
-& .ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-& .ask input{flex:1 1 170px;min-width:0}
-& .work .list>div{display:flex;justify-content:space-between;gap:16px}
-& .work .how{display:block;color:var(--ap-mu);font-size:13.5px}
-& .work .val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
-& .box{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
-& .graph{margin:0 0 14px}
-& .plot{position:relative}
-& .plot svg{display:block}
-& .gl{position:absolute;left:0;top:0;width:max-content;max-width:130px;padding:0 3px;border-radius:4px;background:var(--ap-bg);font-size:12px;line-height:15px;text-align:center}
-& .xname{text-align:right}
-& .legend svg{vertical-align:middle}
-& .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}
-& .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}
-& .plan{margin-top:20px}
-& .plan h3{font-size:17px;line-height:22px;font-weight:600;margin:0 0 8px}
-& .plan .days{border:1px solid var(--ap-line);border-radius:16px;padding:0 16px}
-& .plan .day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;padding:6px 0;border-top:1px solid var(--ap-line)}
-& .plan .day:first-child{border-top:0}
-& .plan .day>b{font-weight:600;line-height:20px;padding:12px 0;overflow-wrap:break-word}
-& .plan .day>div{display:flex;flex-wrap:wrap;column-gap:20px}
-& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:break-word}
-@media (max-width:520px){& .plan .day{grid-template-columns:minmax(0,1fr)}& .plan .day>b{padding:8px 0 0}}
-& canvas{display:block;max-width:100%}
-& .stage{position:relative;margin:0 0 4px}
-& .stage canvas{width:100%;border-radius:16px;touch-action:pan-y;cursor:grab}
-& pre{display:block;max-width:100%;margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;text-align:left;background:var(--ap-card);border:1px solid var(--ap-line);border-radius:10px;font:400 13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ap-ink)}
-& pre code{font:inherit;background:none;padding:0;white-space:pre}
-& code{font:400 .92em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--ap-card);border-radius:4px;padding:1px 4px;white-space:pre-wrap;letter-spacing:0}
-& .given{margin:0 0 14px;min-width:0}
-& .passage{line-height:24px}
-& .tbl{overflow-x:auto}
-& table{border-collapse:collapse;font-size:14px;overflow-wrap:normal}
-& th,& td{border:1px solid var(--ap-line);padding:6px 10px;text-align:left;vertical-align:top}
-& th{background:var(--ap-card);font-weight:600}
-& .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}
-& .l3{position:absolute;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}
-& .l3.col{transform:none;white-space:normal;width:max-content;text-align:center;border-radius:11px;transition:left .25s,top .25s,opacity .2s}
-& .l3.far,& .leads .far{opacity:.4}
-& .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:var(--ap-line);stroke:var(--ap-line)}
-& .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}
-@keyframes ap-in{from{opacity:0;transform:translateY(8px)}}
-@media (max-width:520px){& .mn{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important;grid-auto-flow:row}}
-@media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}
+html,body{background:transparent!important;margin:0!important;padding:0!important}\
+&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:var(--ap-acc);__HOST__}\
+& *{box-sizing:border-box}\
+& [hidden]{display:none!important}\
+div:where(&) :is(h1,h2,h3,h4,h5,h6,p,li,div,span,label,small,b,i){color:inherit;font-family:inherit;letter-spacing:normal}\
+div:where(&) :is(h1,h2,h3,h4,p){margin:8px 0}\
+div:where(&) :is(button,input,select,textarea),div:where(&) button:hover{font:500 14.5px/20px Inter,system-ui,sans-serif;color:var(--ap-ink);background:transparent;border:1px solid var(--ap-line);border-radius:999px;min-height:44px;padding:8px 18px;margin:0;max-width:100%}\
+div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-size:16px}\
+& button{cursor:pointer;transition:transform .12s ease-out,opacity .12s ease-out}\
+& button:active{transform:scale(.97)}\
+& :focus-visible{outline:2px solid var(--ap-acc);outline-offset:2px}\
+& input:focus{border-color:var(--ap-acc)}\
+div:where(&) input:is([type=range],[type=checkbox],[type=radio]){min-height:0;padding:0;margin:4px 6px 4px 0;border:0;border-radius:0;background:none;vertical-align:middle;accent-color:var(--ap-acc)}\
+div:where(&) input[type=range]{display:block;width:100%;height:24px;margin:8px 0}\
+div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}\
+& .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}\
+& .head svg{display:block;flex:none}\
+& .mode::after{content:"";position:absolute;inset:-4px}\
+& .mode{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font-size:13px}\
+& .prog{height:4px;border-radius:4px;background:var(--ap-track);overflow:hidden;margin:12px 0 16px}\
+& .prog i{display:block;height:4px;background:var(--ap-acc);transform:scaleX(0);transform-origin:left;transition:transform .24s cubic-bezier(.2,.7,.2,1)}\
+& .prog.off{background:transparent}\
+& .meta{color:var(--ap-mu);font-size:13px;line-height:17px;margin:0 0 6px;font-variant-numeric:tabular-nums}\
+& .q{font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.015em;margin:0 0 14px}\
+& .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}\
+& .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-radius:10px;text-align:left;padding:10px 14px;font-weight:400;font-size:15px}\
+& .opt:hover{border-color:var(--ap-acc)}\
+& .key{flex:none;width:16px;color:var(--ap-mu);font-size:13px;font-weight:500}\
+& .tx{flex:1;min-width:0}\
+& .tag{flex:none;color:var(--ap-mu);font-size:12px;font-weight:500}\
+& .opt[aria-pressed=true]{border-color:var(--ap-acc);background:var(--ap-card)}\
+& .opt.ok{border:2px solid var(--ap-acc);background:var(--ap-card)}\
+& .opt.no{border:2px dashed var(--ap-mu)}\
+& .say{margin:14px 0 0}\
+& .hint{margin:12px 0 0;color:var(--ap-mu)}\
+& .type{display:flex;gap:8px;align-items:center;flex-wrap:wrap}\
+& .type input{flex:1 1 200px;min-width:0}\
+& .flip{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;min-height:168px;border-radius:20px;background:var(--ap-card);padding:24px;text-align:center;font-size:22px;line-height:30px;font-weight:300;letter-spacing:-.015em}\
+& .back{display:block;width:100%;border-top:1px solid var(--ap-line);padding-top:14px;font-size:16px;line-height:26px;font-weight:400;letter-spacing:0}\
+& .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}\
+& .bar:empty,& .act:empty{display:none}\
+& .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\
+& .fin{margin-left:auto}\
+& .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}\
+& .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}\
+& .pic svg{max-width:100%;height:auto}\
+& .draw{contain:layout paint;overflow-clip-margin:4px}\
+& >.head svg{width:24px!important;height:24px!important;margin:0!important;padding:0!important}\
+& >.head .mode svg{width:16px!important;height:16px!important}\
+& >.head button{width:auto!important;height:auto!important;margin:0!important;padding:0 14px!important;font-size:13px!important}\
+& >.bar button{width:auto!important;height:auto!important;min-height:44px!important;padding:8px 18px!important;font-size:15px!important}\
+& .opts>.opt:not(.draw *){width:100%!important;min-height:48px!important;margin:0!important;padding:10px 14px!important;font-size:15px!important}\
+& :is(.pic,.draw) :is(svg,img){max-width:100%;max-height:380px;margin-left:auto;margin-right:auto}\
+& :is(.pic,.draw) img{display:block;object-fit:contain}\
+@media (max-width:520px){& :is(.pic,.draw) :is(svg,img){max-height:300px}}\
+& .ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}\
+& .it{display:flex;align-items:center;gap:8px;border:1px solid var(--ap-line);border-radius:10px;padding:3px 4px 3px 6px;min-height:52px;cursor:grab;user-select:none}\
+& .it .tx{flex:1}\
+& .grip{flex:none;touch-action:none;color:var(--ap-mu);padding:12px 10px}\
+div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}\
+& .it.drag{border-color:var(--ap-acc);background:var(--ap-card)}\
+& .it.ok{border:2px solid var(--ap-acc);background:var(--ap-card);cursor:default}\
+& .it.no{border:2px dashed var(--ap-mu);cursor:default}\
+& .it .tag{padding-right:8px}\
+& .match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}\
+& .match .opt{flex-wrap:wrap;gap:4px 8px}\
+& .match .tx{flex:1 0 auto}\
+& .match .tag{flex:0 1 auto}\
+& .opt.sel{border:2px solid var(--ap-acc)}\
+& .part{margin:0 0 20px}\
+& .score{font-size:44px;line-height:48px;font-weight:300;letter-spacing:-.03em;margin:4px 0 16px;font-variant-numeric:tabular-nums}\
+& .lab{color:var(--ap-mu);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}\
+& .list{border:1px solid var(--ap-line);border-radius:16px;overflow:hidden}\
+& .list div{padding:11px 16px;border-top:1px solid var(--ap-line)}\
+& .list div:first-child{border-top:0}\
+& .note{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:16px 0 0}\
+& .line{user-select:all;background:var(--ap-card);border-radius:10px;padding:10px 14px;margin:8px 0 0;font-size:13.5px}\
+& .xw{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:flex-start}\
+& .grid{display:grid;gap:2px;flex:0 1 auto;max-width:100%}\
+& .sq{position:relative;min-width:0}\
+& .sq input{display:block;width:100%;height:100%;aspect-ratio:1;min-height:0;padding:0;border-radius:6px;text-align:center;text-transform:uppercase;font-weight:500;background:var(--ap-card)}\
+& .sq small{position:absolute;left:2px;top:1px;font-size:9px;line-height:9px;color:var(--ap-mu);pointer-events:none}\
+& .clues{flex:1 1 220px;min-width:0}\
+& .clues p{margin:4px 0}\
+& .clues .lab:first-child{margin-top:0}\
+& .clues input{width:100%;margin:4px 0 8px;text-transform:uppercase}\
+& input.ok{border:2px solid var(--ap-acc)}\
+& input.no{border:2px dashed var(--ap-ink);text-decoration:line-through}\
+& .map{position:relative;overflow-x:auto;overflow-y:hidden}\
+& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:none;stroke:var(--ap-mu);stroke-width:1.2;stroke-linejoin:round}\
+& .map svg .tip{fill:var(--ap-mu)}\
+& .map svg g.on{stroke:var(--ap-ink)}\
+& .map svg g.on .tip{fill:var(--ap-ink)}\
+& .map.near :is(svg g,.edge,.node):not(.on){opacity:.25}\
+div:where(&) .map button.node:is(*,:hover){position:absolute;left:0;top:0;width:max-content;border-radius:12px;background:var(--ap-card);font-size:14px;line-height:18px;padding:9px 12px;text-align:center;overflow-wrap:break-word}\
+div:where(&) .map button.main:is(*,:hover){border-color:var(--ap-acc)}\
+div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-acc)}\
+& .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:var(--ap-bg);color:var(--ap-mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}\
+& .edge.on{color:var(--ap-ink)}\
+& .lv{display:block;font-size:13px;line-height:17px;color:var(--ap-mu);text-wrap:balance}\
+div:where(&) .map.exam button.main:is(*,:hover){border-color:var(--ap-line);font-size:17px;line-height:22px;font-weight:600}\
+div:where(&) .map.exam button.solid:is(*,:hover){border:2px solid var(--ap-acc)}\
+div:where(&) .map.exam button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-ink)}\
+& .map.exam .edge{font-size:13px}\
+& .count{margin:0 0 10px}\
+& .cross:not(:empty){margin-top:12px}\
+& .why{border:1px solid var(--ap-line);border-radius:16px;padding:10px 16px;margin-top:14px}\
+& .why .then{color:var(--ap-mu);font-size:13.5px;line-height:20px}\
+div:where(&) :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}\
+& .device{font-size:20px;line-height:30px;font-weight:300}\
+& .mn{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:24px}\
+div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:1px solid var(--ap-line)}\
+& .mn li b{flex:none;width:24px;font-weight:600;color:var(--ap-mu);font-variant-numeric:tabular-nums}\
+& .mn li.now{border-bottom-color:var(--ap-acc);background:var(--ap-card)}\
+& .mn li.now :is(b,em){color:var(--ap-acc)}\
+& .mn :is(em,small){font-style:normal;color:var(--ap-mu);font-size:13px}\
+& .ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\
+& .ask input{flex:1 1 170px;min-width:0}\
+& .work .list>div{display:flex;justify-content:space-between;gap:16px}\
+& .work .how{display:block;color:var(--ap-mu);font-size:13.5px}\
+& .work .val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}\
+& .box{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}\
+& .graph{margin:0 0 14px}\
+& .plot{position:relative}\
+& .plot svg{display:block}\
+& .gl{position:absolute;left:0;top:0;width:max-content;max-width:130px;padding:0 3px;border-radius:4px;background:var(--ap-bg);font-size:12px;line-height:15px;text-align:center}\
+& .xname{text-align:right}\
+& .legend svg{vertical-align:middle}\
+& .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}\
+& .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}\
+& .plan{margin-top:20px}\
+& .plan h3{font-size:17px;line-height:22px;font-weight:600;margin:0 0 8px}\
+& .plan .days{border:1px solid var(--ap-line);border-radius:16px;padding:0 16px}\
+& .plan .day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;padding:6px 0;border-top:1px solid var(--ap-line)}\
+& .plan .day:first-child{border-top:0}\
+& .plan .day>b{font-weight:600;line-height:20px;padding:12px 0;overflow-wrap:break-word}\
+& .plan .day>div{display:flex;flex-wrap:wrap;column-gap:20px}\
+& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:break-word}\
+@media (max-width:520px){& .plan .day{grid-template-columns:minmax(0,1fr)}& .plan .day>b{padding:8px 0 0}}\
+& canvas{display:block;max-width:100%}\
+& .stage{position:relative;margin:0 0 4px}\
+& .stage canvas{width:100%;border-radius:16px;touch-action:pan-y;cursor:grab}\
+& pre{display:block;max-width:100%;margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;text-align:left;background:var(--ap-card);border:1px solid var(--ap-line);border-radius:10px;font:400 13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ap-ink)}\
+& pre code{font:inherit;background:none;padding:0;white-space:pre}\
+& code{font:400 .92em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--ap-card);border-radius:4px;padding:1px 4px;white-space:pre-wrap;letter-spacing:0}\
+& .given{margin:0 0 14px;min-width:0}\
+& .passage{line-height:24px}\
+& .tbl{overflow-x:auto}\
+& table{border-collapse:collapse;font-size:14px;overflow-wrap:normal}\
+& th,& td{border:1px solid var(--ap-line);padding:6px 10px;text-align:left;vertical-align:top}\
+& th{background:var(--ap-card);font-weight:600}\
+& .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}\
+& .l3{position:absolute;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}\
+& .l3.col{transform:none;white-space:normal;width:max-content;text-align:center;border-radius:11px;transition:left .25s,top .25s,opacity .2s}\
+& .l3.far,& .leads .far{opacity:.4}\
+& .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:var(--ap-line);stroke:var(--ap-line)}\
+& .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}\
+@keyframes ap-in{from{opacity:0;transform:translateY(8px)}}\
+@media (max-width:520px){& .mn{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important;grid-auto-flow:row}}\
+@media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}\
 @media (prefers-reduced-motion:reduce){& *{animation:none!important;transition:none!important}}
 `.replace(/__HOST__/, HOST_NAMES).replace(/&/g, "#apto-card");
 
@@ -242,7 +242,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // A failure says so once and never comes back, so the code that needs the model stops there and the rest of the card works.
     const gone = (error) => {
       console.warn(error);
-      wrap.innerHTML = "";
+      wipe(wrap);
       el(wrap, "p", "note", "The 3D model could not be shown here.");
       return new Promise(() => {});
     };
@@ -540,6 +540,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const clean = (s) => str(s).replace(/[|;\s]+/g, " ").replace(/attempt:/gi, "").trim().slice(0, 80);
   const list = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 
+  const wipe = (node) => { node.innerHTML = ""; };
+  // Takes the focus without moving the page.
+  const quietFocus = (node) => node.focus({ preventScroll: true });
   const el = (box, tag, cls, html) => {
     const e = box.appendChild(D.createElement(tag));
     if (cls) e.className = cls;
@@ -859,7 +862,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (!given || typeof given !== "object") return null;
     const raw = tidy(given);
     const essay = ["grade", "essay"].find((k) => raw[k] != null);
-    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, raw[essay]) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, essay === "grade" ? added(raw.grade) : raw.essay) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
     base.live = !!(base.draw || base.map || base.words || base.graph);
     const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
     base.q = unrepeat(base.q, code);
@@ -867,7 +870,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const look = (choices) => {
       const item = { ...base, kind: "look", choices: choices || [] };
       item.q = item.q || textOf(raw.front) || textOf(raw.back);
-      if (!item.q && !item.blocks.length) for (const [name, value] of Object.entries(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name)) item.blocks.push({ kind: "text", value });
+      if (!item.q && !item.blocks.length) for (const [name, value] of Object.entries(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name) && !(essay && isMark(name, value))) item.blocks.push({ kind: "text", value });
       return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
     };
     const tool = mnemonicItem(base, raw.mnemonic) || stepsItem(base, raw.steps);
@@ -914,12 +917,33 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
 
   // A list to learn by heart. "Abducens|abducent": the first name is shown, any of them is accepted.
-  const mnemonicItem = (base, m) => {
-    const names = m && typeof m === "object" ? flat(m.items).map((x) => textOf(x).split("|").map((n) => n.trim()).filter(Boolean)).filter((n) => n.length) : [];
-    if (names.length < 2) return null;
-    const device = str(m.device), words = device.split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
-    const letters = names.map((n, i) => (words.length === names.length ? words[i] : n[0]).charAt(0).toUpperCase());
-    return { ...base, kind: "mnemonic", q: str(m.cue) || base.q, device, names, letters, pairs: names.map((n) => [n[0]]) };
+  // ChatGPT sends the list in several shapes: names, {term: meaning}, [term, meaning] rows or {term, meaning} objects.
+  const listed = (src) => {
+    if (typeof src === "string") return src.split(/[,;\n]/);
+    const own = (o) => o.term ?? o.name ?? o.word ?? o.front ?? o.item;
+    if (src && typeof src === "object" && !Array.isArray(src) && !textOf(src) && !own(src)) return Object.entries(src);
+    const rows = list(src);
+    return (rows.every((x) => Array.isArray(x) && x.length === 2) ? rows : flat(rows)).map((x) => {
+      if (Array.isArray(x) || !x || typeof x !== "object") return x;
+      return [textOf(own(x) ?? x), str(x.meaning ?? x.definition ?? x.means ?? x.back ?? x.note)];
+    });
+  };
+  const mnemonicItem = (base, given) => {
+    if (given == null || given === "") return null;
+    const m = typeof given !== "object" ? { device: given } : Array.isArray(given) ? { items: given } : given;
+    const rows = listed(m.items ?? m.list ?? m.names ?? m.terms ?? m.words).map((x) => (Array.isArray(x) ? [textOf(x[0]), str(x[1])] : [str(x), ""]))
+      .map(([name, note]) => [name.split("|").map((n) => n.trim()).filter(Boolean), note]).filter((row) => row[0].length);
+    const device = str(m.device), cue = str(m.cue) || base.q;
+    if (!rows.length) {
+      // Nothing to recall: the trick is still shown.
+      if (!device && !cue) return null;
+      return { ...base, kind: "look", choices: [], q: cue, blocks: base.blocks.concat(device ? [{ kind: "text", value: device }] : []) };
+    }
+    const names = rows.map((row) => row[0]), words = device.split(/\s+/).map((w) => letters_(w)).filter(Boolean);
+    // Letters are given only when every word of the trick starts its own name.
+    const fits = words.length === names.length && names.every((n, i) => n.some((v) => letters_(v)[0] === words[i][0] || letters_(v.replace(/^(the|an?)\s+/i, ""))[0] === words[i][0]));
+    const letters = !device ? names.map((n) => n[0].charAt(0).toUpperCase()) : fits ? words.map((w) => w[0].toUpperCase()) : null;
+    return { ...base, kind: "mnemonic", q: cue, device, names, notes: rows.map((row) => row[1]), letters, pairs: names.map((n) => [n[0]]) };
   };
   // A problem worked one step at a time.
   const stepsItem = (base, w) => {
@@ -932,6 +956,19 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     });
     return { ...base, kind: "steps", q: str(w.problem) || base.q, given: flat(w.given).map(str).filter(Boolean), end: str(w.end), list: asks, tried: 0 };
   };
+  // Only the card's added-up total is printed: a score, mark, percent or letter ChatGPT sends beside it is left out.
+  const isMark = (k, v) => {
+    const key = k.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(), said = str(v);
+    return /scor|percent|grade|points|total|out.?of|(?<![a-z])(marks?|pct|pts|gpa|band|rating|earned|awarded|got|letter|max)(?![a-z])/.test(key)
+      || /^\s*(\d+(\.\d+)?\s*(%|(\/|out of)\s*\d+)|[A-F][+-]?)\s*\.?\s*$/.test(said);
+  };
+  // Everything but those, at any depth; the named fields of the grade and its lines are the card's own.
+  const added = (v, own = ["question", "essay", "before", "lines"]) => {
+    if (Array.isArray(v)) return v.map((x) => added(x, own));
+    if (!v || typeof v !== "object") return isMark("", v) ? "" : v;
+    return Object.fromEntries(Object.entries(v).filter(([k, x]) => own.includes(k) || !isMark(k, x)).map(([k, x]) => [k,
+      k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
+  };
   // The essay tools live in their own file, put into the card when it is built. Without it the words are still shown.
   const essayTool = (kind, data) => (box, api) => {
     const own = W.__aptoEssay && W.__aptoEssay[kind];
@@ -941,6 +978,71 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       else if (typeof x === "string" && x) el(box, "p", "", fmt(x));
     };
     show(data);
+  };
+
+  // ---------------------------------------------------------------- no answer printed in a picture above its question
+  // What is still to be answered: each step not yet passed, or the item's own answer.
+  const secretsOf = (item) => {
+    if (!item) return [];
+    if (item.kind === "steps") return item.list.slice(item.at || 0).map((step) => {
+      const choices = list(step.choices).map(textOf);
+      return { answers: choices.length ? [choices[indexOf(choices, step.answer)]] : flat(step.accept != null ? step.accept : step.answer).map(str), slack: step.tolerance, others: choices };
+    });
+    if (item.done || item.seen) return [];
+    if (item.kind === "typed") return [{ answers: item.accept, slack: item.tolerance }];
+    if (item.kind === "one" || item.kind === "many") return [{ answers: item.right.map((i) => item.choices[i]), others: item.choices }];
+    return item.kind === "flip" ? [{ answers: [item.back] }] : [];
+  };
+  const NUMBERS = /(?<![\p{L}\p{N}.^_])[-\u2212]?\d+(?:,\d{3})*(?:\.\d+)?(?:e[-+]?\d+)?/gu;
+  const numberIn = (t) => number(t.replace("\u2212", "-"));
+  const phrase = (a) => new RegExp("(?<![\\p{L}\\p{N}])" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\p{L}\\p{N}])", "giu");
+  // The same words with every unanswered answer as "?". What the question itself says stays.
+  const masker = (item, shown) => {
+    const asked = [item.q, ...(item.given || []), ...item.blocks.map((b) => str(b.value))].join(" ").toLowerCase();
+    const given = (asked.match(NUMBERS) || []).map(numberIn);
+    const numbers = [], words = [];
+    for (const s of secretsOf(item)) {
+      // A picture that labels several choices is what is being asked about.
+      if (s.others?.filter((c) => c && shown.search(phrase(c)) >= 0).length > 1) continue;
+      for (const a of s.answers.map(str)) {
+        const m = /^\s*([-+\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*(\D{0,12})$/.exec(a);
+        if (m) numbers.push([numberIn(m[1].replace(/^\+|,/g, "")), Math.abs(Number(s.slack) || 0)]);
+        else if (a.trim().length > 1 && !phrase(a.trim()).test(asked)) words.push(phrase(a.trim()));
+      }
+    }
+    const hit = (x) => x != null && !given.includes(x) && numbers.some(([want, slack]) => want != null && Math.abs(x - want) <= slack + Math.abs(want) * 0.001);
+    return (text) => {
+      let out = numbers.length ? text.replace(NUMBERS, (t) => (hit(numberIn(t.replace(/,/g, ""))) ? "?" : t)) : text;
+      for (const w of words) out = out.replace(w, "?");
+      return out;
+    };
+  };
+  const SPOKEN = ["aria-label", "alt"];
+  // Masks the pictures for the item on screen, and puts the words back as each step is passed.
+  const veil = (root, now) => {
+    const was = new WeakMap();
+    const run = () => {
+      const item = now();
+      for (const part of root.querySelectorAll(".part")) {
+        const spots = [];
+        const walk = D.createTreeWalker(part, 5);
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          if (node.nodeType === 3) { if (!node.parentNode.closest("style,script,.tick")) spots.push([node, "data", node.data]); }
+          else for (const a of SPOKEN) if (node.hasAttribute(a)) spots.push([node, a, node.getAttribute(a)]);
+        }
+        const originals = spots.map(([node, key, value]) => { const r = was.get(node)?.[key]; return r && r.shown === value ? r.own : value; });
+        const mask = item && masker(item, originals.join(" | "));
+        spots.forEach(([node, key, value], i) => {
+          const own = originals[i], shown = mask ? mask(own) : own;
+          (was.get(node) || was.set(node, {}).get(node))[key] = { own, shown };
+          if (shown === value) return;
+          if (key === "data") node.data = shown;
+          else node.setAttribute(key, shown);
+        });
+      }
+    };
+    new MutationObserver(run).observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: SPOKEN });
+    return run;
   };
 
   // ---------------------------------------------------------------- typing from memory
@@ -1600,7 +1702,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     drawn = true;
     clearInterval(waiting);
     const root = rootNow();
-    root.innerHTML = "";
+    wipe(root);
     el(root, "style").textContent = CSS;
     const styled = holdStyles();
 
@@ -1613,6 +1715,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const progressBox = el(root, "div", "prog");
     const progress = el(progressBox, "i");
     const top = el(root, "div"), main = el(root, "div");
+    // The item being asked, so its answer is not printed in any picture meanwhile.
+    let current = null;
+    veil(root, () => current);
     const bar = el(root, "div", "bar"), act = el(bar, "div", "act");
     const end = el(root, "div");
 
@@ -1676,6 +1781,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
 
     const finish = () => {
+      current = null;
       if (done) return;
       // Answers already sent are never sent again.
       const all = marks.slice(told).concat(...collectors.map((c) => c()));
@@ -1760,7 +1866,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (data.map && !items.length && !collectors.length) button(actions, top.querySelector(".plan") ? "Back to the plan" : "Back to the map", "", () => {
         told = marks.length;
         done = false;
-        main.innerHTML = "";
+        wipe(main);
         top.hidden = bar.hidden = false;
         finishButton.remove();
         finishButton = null;
@@ -1995,7 +2101,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (i < 0) return close();
         ideas.add(clean(n.label));
         const item = n.quiz[i];
-        about.innerHTML = "";
+        wipe(about);
         const box = el(about, "div", "in");
         el(box, "p", "meta", [fmt(n.label), i + 1 + " of " + n.quiz.length].join(" · "));
         const own = el(el(about, "div", "bar"), "div", "act");
@@ -2028,7 +2134,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             if (!asked.length && !collectors.length) offerFinish("Finish");
             relabel();
           },
-          onward: () => button(own, last ? "Back to the map" : "Next", "go", next).focus({ preventScroll: true }),
+          onward: () => quietFocus(button(own, last ? "Back to the map" : "Next", "go", next)),
         }, true);
         mine = keys;
         leave = () => { if (keys === mine) keys = before; };
@@ -2039,8 +2145,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const b = open;
         if (!b) return;
         b.click();
-        b.focus({ preventScroll: true });
+        quietFocus(b);
         bring(null);
+        current = null;
       };
       // What the panel says about one box of an exam map.
       const facts = (id, n, b) => {
@@ -2196,7 +2303,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         laid = width;
         if (tree) return columns_(width);
         const narrow = width < 420;
-        cross.innerHTML = "";
+        wipe(cross);
         for (const w of words) if (w) Object.assign(w, { hidden: false }).style.width = "";
         const down = edges.filter((e) => !up.has(e));
         // One child, one parent: that pair is drawn in one column.
@@ -2373,10 +2480,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const path = (run) => "M" + run.map((p) => xy(p[0], p[1])).join("L");
         const traces = lines.map((l) => trace(l.f, x0, x1));
         const stroke = (i, width_) => 'style="fill:none;stroke:var(--ap-' + DASHES[i % DASHES.length][0] + ');stroke-width:' + width_ + '" stroke-dasharray="' + DASHES[i % DASHES.length][1] + '"';
-        const word = (x, y, anchor, t) => '<text x="' + x + '" y="' + y + '" text-anchor="' + anchor + '" style="fill:var(--ap-mu);font-size:11px">' + short(t) + "</text>";
+        const word = (x, y, anchor, t, tick) => '<text' + (tick ? ' class="tick"' : "") + ' x="' + x + '" y="' + y + '" text-anchor="' + anchor + '" style="fill:var(--ap-mu);font-size:11px">' + short(t) + "</text>";
         let grid = "";
-        for (const t of yt) grid += '<path d="M' + left + " " + py(t) + "h" + w + '" style="stroke:var(--ap-line)"/>' + word(left - 6, py(t) + 4, "end", t);
-        for (const t of xt) grid += '<path d="M' + px(t) + " " + top + "v" + h + '" style="stroke:var(--ap-line);opacity:.5"/>' + word(px(t), height - 6, "middle", t);
+        for (const t of yt) grid += '<path d="M' + left + " " + py(t) + "h" + w + '" style="stroke:var(--ap-line)"/>' + word(left - 6, py(t) + 4, "end", t, 1);
+        for (const t of xt) grid += '<path d="M' + px(t) + " " + top + "v" + h + '" style="stroke:var(--ap-line);opacity:.5"/>' + word(px(t), height - 6, "middle", t, 1);
         let shade = "";
         const area = spec.area;
         if (area && lines.length) {
@@ -2444,7 +2551,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           tag.remove();
           return false;
         };
-        legend.innerHTML = "";
+        wipe(legend);
         const listed = (i, text) => el(legend, "p", "", '<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" ' + stroke(i, 2.25) + "/></svg> " + fmt(text));
         for (const d of dots) if (d.label && !place(d.label, [[px(d.x), py(d.y), -1], [px(d.x), py(d.y), 1], [px(d.x) + 70, py(d.y), 0], [px(d.x) - 70, py(d.y), 0], [px(d.x) + 60, py(d.y), 1]])) says.push(fmt(d.label) + " at " + short(d.x) + ", " + short(d.y));
         lines.forEach((l, i) => {
@@ -2458,7 +2565,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         read.innerHTML = says.map((t) => "<p>" + t + "</p>").join("");
       };
       if (!lines.length || !lines.some((l) => { for (let i = 0; i <= 50; i++) if (!Number.isNaN(valueOf(l.f, x0 + ((x1 - x0) * i) / 50, v))) return true; return false; })) {
-        box.innerHTML = "";
+        wipe(box);
         el(box, "p", "note", "This graph could not be drawn.");
         return;
       }
@@ -2636,7 +2743,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         list_.style.gridTemplateRows = "repeat(" + Math.ceil(n / 2) + ",auto)";
         names.forEach((x, i) => el(list_, "li", i === now ? "now" : "", "<b>" + cell(i)[0] + "</b><span>" + cell(i)[1] + "</span>"));
       };
-      const full = (marked) => table((i) => [esc(item.letters[i]), fmt(names[i][0]) + (marked.includes(i) ? " <small>dropped</small>" : "")]);
+      const lead = (i) => (item.letters ? esc(item.letters[i]) : i + 1);
+      const full = (marked) => table((i) => [lead(i), fmt(names[i][0]) + (item.notes[i] ? " <small>" + fmt(item.notes[i]) + "</small>" : "") + (marked.includes(i) ? " <small>dropped</small>" : "")]);
       const tally = (d, how) => n - d.length + " of " + n + " first try, " + how;
       const advance = () => {
         const i = queue[k];
@@ -2656,13 +2764,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
       };
       const draw = (focus) => {
-        at_.innerHTML = "";
+        wipe(at_);
         const meta = (t) => el(at_, "p", "meta", t);
         if (stage === "learn") {
           if (item.device) el(at_, "p", "device", fmt(item.device));
-          if (item.device) meta("Each first letter is one name.");
+          if (item.device && item.letters) meta("Each first letter is one name.");
           full([]);
-          button(el(at_, "div", "bar"), "Hide the names and recall", "go", () => start("letters"));
+          button(el(at_, "div", "bar"), "Hide the names and recall", "go", () => start(item.letters ? "letters" : "blank"));
         } else if (stage === "mid") {
           meta("With letters");
           el(at_, "h3", "", tally(dropped.letters, "with letters"));
@@ -2682,7 +2790,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const cur = queue[k], letters = stage === "letters";
           meta(letters ? "With letters" : "Blank list");
           el(at_, "p", "say", esc(msg || "Type number " + (cur + 1) + " from memory.")).setAttribute("role", "status");
-          meta("Now number " + (cur + 1) + (k >= n ? ", one you dropped" : " of " + n) + (letters ? ", starts with " + esc(item.letters[cur]) : ""));
+          meta("Now number " + (cur + 1) + (k >= n ? ", one you dropped" : " of " + n) + (letters ? ", starts with " + lead(cur) : ""));
           const line = askLine(at_, "Type the name", (typed) => {
             const how = recalled(names, cur, typed);
             if (how === "exact" || how === "close") {
@@ -2700,10 +2808,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             if (shown) { msg = ""; advance(); } else { shown = missed = true; first[cur] = false; msg = "Read it, then carry on. It comes back at the end."; }
             draw(true);
           });
-          table((i) => [letters ? esc(item.letters[i]) : i + 1, i === cur ? (shown ? fmt(names[i][0]) + " <small>shown</small>" : "<em>your turn</em>") : got[i] ? fmt(names[i][0]) : ""], cur);
-          if (focus) line.input.focus({ preventScroll: true });
+          table((i) => [letters ? lead(i) : i + 1, i === cur ? (shown ? fmt(names[i][0]) + " <small>shown</small>" : "<em>your turn</em>") : got[i] ? fmt(names[i][0]) : ""], cur);
+          if (focus) quietFocus(line.input);
         }
-        if (finished) { finished = false; act.innerHTML = ""; onward(); }
+        if (finished) { finished = false; wipe(act); onward(); }
       };
       keys = { pick: () => null };
       draw();
@@ -2733,7 +2841,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         draw(focus);
       };
       const draw = (focus) => {
-        at_.innerHTML = "";
+        item.at = k;
+        wipe(at_);
         const done_ = k >= n;
         if (done_ && item.end) el(at_, "p", "q", fmt(item.end));
         if (k) {
@@ -2764,7 +2873,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (step.hint && !hinted) button(row, "Hint", "", () => { typed_ = line ? line.input.value : ""; hinted = true; draw(true); });
         if (msg) el(now, "p", "say", fmt(msg)).setAttribute("role", "status");
         if (hinted) el(now, "p", "hint", "Hint: " + fmt(step.hint));
-        if (focus && line) line.input.focus({ preventScroll: true });
+        if (focus && line) quietFocus(line.input);
       };
       keys = { pick: () => null };
       draw();
@@ -2773,6 +2882,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // One question, wherever it stands: ui says where to draw it and what an answer does.
     const ask = (item, ui, moved) => {
       const { box, act, settle, onward, next } = ui, own_ = ui.own;
+      current = item;
       const explain = (lead) => {
         if (lead || item.why) el(box, "p", "say in", (lead ? "<b>" + lead + "</b> " : "") + fmt(item.why));
       };
@@ -2802,13 +2912,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         own_();
         const card = button(box, "<span>" + fmt(item.front) + "</span>", "flip", () => {
           card.onclick = null;
+          item.seen = true;
           el(card, "span", "back in", fmt(item.back));
           if (item.why) el(card, "span", "back in", fmt(item.why));
-          act.innerHTML = "";
+          wipe(act);
           const rate = (label, cls, ok) => button(act, label, cls, () => { settle(ok); next(); });
           const got = rate("Got it", "go", true), still = rate("Still learning", "", false);
           keys = { pick: (n) => [still, got][n], enter: got };
-          got.focus({ preventScroll: true });
+          quietFocus(got);
         });
         keys = { pick: () => null, enter: card };
         hint();
@@ -2832,7 +2943,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const ok = typedRight(input.value, item);
           input.readOnly = true;
           input.className = ok ? "ok" : "no";
-          act.innerHTML = "";
+          wipe(act);
           explain(ok ? "Right." : "Not quite. Answer: " + fmt(item.accept[0]) + (item.unit ? " " + fmt(item.unit) : "") + ".");
           const id = settle(ok);
           onward();
@@ -2848,7 +2959,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         });
         input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check.click(); } };
         keys = { pick: () => null, enter: check };
-        if (moved) input.focus({ preventScroll: true });
+        if (moved) quietFocus(input);
         hint();
         return;
       }
@@ -2876,7 +2987,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           row.onpointerdown = (e) => {
             if (answered || e.target.closest("button") || (e.pointerType !== "mouse" && !e.target.closest(".grip"))) return;
             e.preventDefault();
-            row.focus({ preventScroll: true });
+            quietFocus(row);
             row.classList.add("drag");
             const middle = (other) => { const r = other.getBoundingClientRect(); return r.top + r.height / 2; };
             const move = (m) => {
@@ -2905,7 +3016,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             row.querySelectorAll("button").forEach((b) => b.remove());
             el(row, "span", "tag", right ? "Correct" : "Belongs at " + (item.steps.indexOf(row.dataset.t) + 1));
           });
-          act.innerHTML = "";
+          wipe(act);
           explain(ok ? "Right." : "Not quite. Correct order:<br>" + item.steps.map((t, i) => i + 1 + ". " + fmt(t)).join("<br>"));
           settle(ok);
           onward();
@@ -2931,7 +3042,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             B[link[i]].classList.add(ok ? "ok" : "no");
             el(A[i], "span", "tag", ok ? "Correct" : "Goes with: " + fmt(item.pairs[i][1]));
           });
-          act.innerHTML = "";
+          wipe(act);
           explain(oks.every(Boolean) ? "Right." : oks.filter(Boolean).length + " of " + oks.length + " right.");
           ui.pairs(oks);
           onward();
@@ -2978,7 +3089,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           else if (mine) b.classList.add("no");
           if (is || mine) el(b, "span", "tag", is ? (mine ? "Your pick, correct" : "Correct answer") : "Your pick");
         });
-        act.innerHTML = "";
+        wipe(act);
         if (item.whyNot) {
           const why = el(box, "div", "why in", "<h3>" + (ok ? "Right." : "Not this one.") + "</h3>");
           for (const i of picked) if (!item.right.includes(i) && item.whyNot[i]) el(why, "p", "", fmt(item.whyNot[i]));
@@ -3027,7 +3138,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const b = button(act, last ? "Finish" : "Next", "go", next);
         // One Finish on screen is enough.
         if (last && finishButton) finishButton.hidden = true;
-        b.focus({ preventScroll: true });
+        quietFocus(b);
       };
       const settle = (ok) => {
         item.done = true;
@@ -3165,6 +3276,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     for (const [a, b, put] of edits.reverse()) out = out.slice(0, a) + put + out.slice(b);
     return out + open.reverse().join("");
   };
+  // "Water's" inside single quotes ends the words early; the mark is kept as part of the word.
+  const apostrophes = (text) => text.replace(/(?<=\p{L})'(?=(s|t|re|ve|ll|m|d)\b)/gu, "\\'");
   // Every item that reads on its own is kept; the rest is counted, never guessed.
   const salvage = (text) => {
     const starts = /\{\s*["']?(q|question|prompt|topic|choices|front|type|words|pairs|order|map|graph|draw|mnemonic|steps|grade|essay)["']?\s*:/g;
@@ -3198,7 +3311,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const say = (text) => {
     if (drawn) return;
     const root = rootNow();
-    root.innerHTML = "";
+    wipe(root);
     el(root, "style").textContent = CSS;
     el(root, "p", "note none-read", text);
   };
@@ -3220,7 +3333,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       } else if (text && (late || (D.readyState === "complete" && Date.now() - since >= 1200))) {
         // Mended only once the text has stopped arriving, so a half written list is never shown as whole.
         clearInterval(waiting);
-        const fixed = repaired(text), data = (fixed && evaluate(fixed)) || salvage(text);
+        const mend = (t) => { const fixed = repaired(t); return fixed && evaluate(fixed); }, kept = apostrophes(text);
+        const data = mend(text) || mend(kept) || salvage(kept);
         if (data.items && !data.items.length && data.unread !== undefined) say("The questions in this card could not be read. Ask for it again.");
         else render(data);
       } else if (late && !text) {
