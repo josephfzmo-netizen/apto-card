@@ -102,7 +102,7 @@
   // ---------- small helpers
   const h = (tag, props, ...kids) => {
     const node = D.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) {
+    for (const [k, v] of $pairs(props || {})) {
       if (v === undefined || v === null || v === false) continue;
       if (k === "class") node.className = v;
       else if (k.startsWith("on")) node[k] = v;
@@ -113,18 +113,20 @@
   };
   const p = (cls, ...kids) => h("p", { class: cls }, ...kids);
   const btn = (cls, label, onclick, attrs) => h("button", { type: "button", class: "ae-btn " + cls, onclick, ...attrs }, label);
-  const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const isObject = (v) => !!v && typeof v === "object" && !$isList(v);
   // Anything ChatGPT wrote, as readable text.
   const str = (v) => v === undefined || v === null ? ""
-    : Array.isArray(v) ? v.map(str).filter(Boolean).join("; ")
-    : typeof v === "object" ? Object.entries(v).map(([k, x]) => k + ": " + str(x)).join(", ")
-    : String(v).trim();
-  const list = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
+    : $isList(v) ? v.map(str).filter($yes).join("; ")
+    : typeof v === "object" ? $pairs(v).map(([k, x]) => k + ": " + str(x)).join(", ")
+    : $trim(String(v));
+  const list = (v) => ($isList(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
   // Fields this file does not know are shown, never dropped.
-  const extras = (object, known) => Object.entries(isObject(object) ? object : {})
+  const extras = (object, known) => $pairs(isObject(object) ? object : {})
     .filter(([k, v]) => !known.includes(k) && str(v)).map(([k, v]) => p("ae-note", k + ": " + str(v)));
   const quietFocus = (node) => node.focus({ preventScroll: true });
-  const count = (t) => (t.trim().match(/\S+/g) || []).length;
+  const $yes = Boolean, $trim = (text) => text.trim(), $set = (rows) => new Set(rows), $low = (text) => text.toLowerCase();
+  const $isList = Array.isArray, $pairs = Object.entries;
+  const count = (t) => ($trim(t).match(/\S+/g) || []).length;
   const round = (n) => Math.round(n * 100) / 100;
   const grow = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
 
@@ -169,7 +171,7 @@
   // Four checks, or null when there is nothing to count.
   const checks = (v) => {
     const all = typeof v === "string" ? v.match(/yes|no|true|false|[01yn]/gi) : v;
-    return Array.isArray(all) && all.length ? [0, 1, 2, 3].map((i) => (yes(all[i]) ? 1 : 0)) : null;
+    return $isList(all) && all.length ? [0, 1, 2, 3].map((i) => (yes(all[i]) ? 1 : 0)) : null;
   };
   // yes / 4 of the line's points, to the nearest half; all four is exactly the points.
   const score = (c, points) => {
@@ -186,7 +188,7 @@
       for (let i = 0; i < t.length; i++) {
         let c = t[i].replace(/[‘’]/, "'").replace(/[“”]/, '"');
         if (/\s/.test(c)) { if (out.endsWith(" ")) continue; c = " "; }
-        out += c.toLowerCase().charAt(0);
+        out += $low(c).charAt(0);
         at.push(i);
       }
       return { out, at };
@@ -206,23 +208,27 @@
     }
     const question = str(g.question), essay = typeof g.essay === "string" ? g.essay : "";
     if (question) root.append(h("h2", { class: "ae-h" }, question));
-    const before = Array.isArray(g.before) ? g.before : [];
+    const before = $isList(g.before) ? g.before : [];
     const lines = [], loose = [];
     list(g.lines).forEach((raw, i) => {
       if (!isObject(raw)) return void (str(raw) && loose.push(str(raw)));
       const points = Number(raw.points), now = checks(raw.checks), old = checks(before[i]);
+      // ChatGPT writes 0 for a line that earned nothing: a marked line, not a missing one.
+      const zero = points === 0 && str(raw.points) !== "";
       lines.push({
         raw, points: points > 0 ? points : 0, name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
-        got: score(now, points), then: score(old, points), checks: now,
+        got: zero ? 0 : score(now, points), then: zero && before[i] !== undefined ? 0 : score(old, points), checks: now,
       });
     });
     const marked = lines.filter((l) => l.got !== null);
     const total = (from, key) => round(from.reduce((sum, l) => sum + l[key], 0));
     if (marked.length) {
+      const worth = total(marked, "points");
       const both = before.length > 0 && marked.every((l) => l.then !== null);
       root.append(
-        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, "of " + total(marked, "points"))),
+        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, worth ? "of " + worth : "points")),
         p("ae-p", "Estimate. Your teacher decides."));
+      if (!worth) root.append(p("ae-note", "Every line scored 0. The reasons are below."));
     } else root.append(p("ae-p", "No line could be marked, so there is no total."), p("ae-note", "Estimate. Your teacher decides."));
     const left = lines.length - marked.length;
     if (marked.length && left) root.append(p("ae-note", left + (left === 1 ? " line was" : " lines were") + " not checked, so " + (left === 1 ? "it is" : "they are") + " left out of the total."));
@@ -239,7 +245,7 @@
       const at = l.quote ? locate(essay, l.quote) : null;
       box.textContent = essay;
       missing.textContent = at ? "" : l.quote ? "Those words were not found in your essay." : "No words were quoted for this line.";
-      showing.textContent = l.name + (l.got === null ? "" : ", " + l.got + " of " + l.points) + (l.why ? ". " + l.why : "");
+      showing.textContent = l.name + (l.got === null ? "" : l.points ? ", " + l.got + " of " + l.points : ", 0 points") + (l.why ? ". " + l.why : "");
       if (at) {
         const mark = h("mark", null, essay.slice(at[0], at[1]));
         box.textContent = "";
@@ -265,6 +271,7 @@
       root.append(h("span", { class: "ae-lab" }, essay ? "Why this mark. Tap a line to see your words." : "Why this mark"));
       root.append(h("div", { class: "ae-list ae-lines" }, lines.map((l, i) => {
         const of = l.got === null ? "Not checked" + (l.points ? ", " + l.points + " points" : "")
+          : !l.points ? "0 points"
           : l.then === null ? l.got + " of " + l.points
           : l.then === l.got ? l.got + " of " + l.points + ", no change" : "Then " + l.then + ", now " + l.got + " of " + l.points;
         return item(l, "l" + i, [
@@ -273,7 +280,7 @@
           l.quote && h("span", { class: "ae-said" }, "“" + l.quote.replace(/^["“]+|["”]+$/g, "") + "”"),
           // A fix outside the three above is still said.
           l.fix && !fixes.includes(l) && h("span", { class: "ae-worth" }, l.fix),
-          Object.entries(l.raw).filter(([k, v]) => !["name", "points", "checks", "why", "quote", "fix"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
+          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "why", "quote", "fix"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
           l.got === null && str(l.raw.points) && !l.points && h("span", { class: "ae-worth" }, "points: " + str(l.raw.points)),
         ]);
       })));
@@ -299,24 +306,24 @@
   const VAGUE = [[/\ba lot\b/i, "“a lot” does not say how much or of what."], [/\bthings?\b|\bstuff\b/i, "“things” does not say which ones."],
     [/\bvery\b|\breally\b|\bbasically\b/i, "A filler word is doing the work. What exactly do you mean?"], [/^(this|it|that)\b/i, "It starts with a word that could point at several ideas. Name the one you mean."]];
   const unclear = (text) => {
-    const all = (text.match(/[^.!?]+[.!?]*/g) || []).map((t) => t.trim());
+    const all = (text.match(/[^.!?]+[.!?]*/g) || []).map((t) => $trim(t));
     for (const [rule, why] of VAGUE) for (const s of all) if (rule.test(s)) return { s, why };
     for (const s of all) if (count(s) > 28) return { s, why: "It is long, " + count(s) + " words. Which part is the main point?" };
     return null;
   };
   // What to look for in the student's text for one fact: the words given, else its years, names and longer words.
   const keysOf = (label, words) => {
-    const given = list(words).map((w) => str(w).toLowerCase()).filter(Boolean);
+    const given = list(words).map((w) => str(w).toLowerCase()).filter($yes);
     if (given.length) return given;
     const found = label.match(/\b(1[0-9]{3}|20[0-9]{2})\b|\b[A-Z][A-Za-z-]{3,}|\b[a-z-]{7,}/g) || [];
-    return (found.length ? found : [label]).map((w) => w.toLowerCase());
+    return (found.length ? found : [label]).map((w) => $low(w));
   };
 
   // A box of the map: {label, ask, where, words, raw}.
-  const fact = (f) => Array.isArray(f) ? { label: str(f[0]), ask: str(f[1]), words: f[2], where: "", raw: {} }
+  const fact = (f) => $isList(f) ? { label: str(f[0]), ask: str(f[1]), words: f[2], where: "", raw: {} }
     : isObject(f) ? { label: str(f.fact || f.label || f.name), ask: str(f.ask || f.question), words: f.words, where: str(f.where || f.at), raw: f }
     : { label: str(f), ask: "", where: "", raw: {} };
-  const point = (raw) => ({ ...fact(isObject(raw) ? { ...raw, fact: raw.name || raw.label } : raw), facts: isObject(raw) ? list(raw.facts).map(fact).filter((f) => f.label) : [], stuck: isObject(raw) ? list(raw.stuck).map(str).filter(Boolean) : [] });
+  const point = (raw) => ({ ...fact(isObject(raw) ? { ...raw, fact: raw.name || raw.label } : raw), facts: isObject(raw) ? list(raw.facts).map(fact).filter((f) => f.label) : [], stuck: isObject(raw) ? list(raw.stuck).map(str).filter($yes) : [] });
   const KNOWN_BOX = ["fact", "label", "name", "ask", "question", "words", "where", "at", "facts", "stuck", "id", "other"];
 
   // {nodes,edges} into points and their facts. One root with links out is the question itself.
@@ -326,10 +333,10 @@
       const id = str(isObject(n) ? n.id ?? n.label : n) || "n" + i;
       if (!nodes.has(id)) nodes.set(id, isObject(n) ? n : { label: str(n) });
     });
-    const edges = list(map.edges).map((e) => (Array.isArray(e) ? { from: e[0], to: e[1], label: e[2] } : e)).filter((e) => isObject(e) && nodes.has(str(e.from)) && nodes.has(str(e.to)));
+    const edges = list(map.edges).map((e) => ($isList(e) ? { from: e[0], to: e[1], label: e[2] } : e)).filter((e) => isObject(e) && nodes.has(str(e.from)) && nodes.has(str(e.to)));
     const kids = (id) => edges.filter((e) => str(e.from) === id);
     let starts = [...nodes.keys()].filter((id) => !edges.some((e) => str(e.to) === id));
-    const seen = new Set();
+    const seen = $set();
     if (starts.length === 1 && kids(starts[0]).length) {
       seen.add(starts[0]);
       starts = kids(starts[0]).map((e) => str(e.to));
@@ -367,8 +374,8 @@
     const points = raws.filter((r) => !isOther(r)).map((r) => keep(r, point(r))).filter((x) => x.label);
     const rawOther = e.other || raws.find(isOther);
     const other = rawOther ? point(isObject(rawOther) ? { name: "Other side of the argument", ...rawOther } : { name: "Other side of the argument", ask: str(rawOther) }) : null;
-    const pairs = Array.isArray(e.asks) ? e.asks.map((a) => (Array.isArray(a) ? [str(a[0]), str(a[1])] : isObject(a) ? [str(a.phrase), str(a.means || a.asks)] : ["", str(a)]))
-      : isObject(e.asks) ? Object.entries(e.asks).map(([k, v]) => [k, str(v)]) : [["", str(e.asks)]];
+    const pairs = $isList(e.asks) ? e.asks.map((a) => ($isList(a) ? [str(a[0]), str(a[1])] : isObject(a) ? [str(a.phrase), str(a.means || a.asks)] : ["", str(a)]))
+      : isObject(e.asks) ? $pairs(e.asks).map(([k, v]) => [k, str(v)]) : [["", str(e.asks)]];
     return { question: str(e.question), subject: str(e.subject), words: Number(e.words) > 0 ? Math.round(Number(e.words)) : 0, points, other, pairs: pairs.filter(([a, b]) => a || b) };
   };
 
@@ -414,9 +421,9 @@
       if (!b.facts || !b.facts.length) return covered(b) ? "Covered" : has(b) ? "Started" : "Not covered";
       return b.facts.every(covered) ? "Covered" : has(b) || b.facts.some(has) ? "Started" : "Not covered";
     };
-    const thesisParts = () => S.th.map((t) => t.trim().replace(/[.,;:\s]+$/, ""));
-    const thesis = () => { const s = thesisParts().filter(Boolean).join(", "); return s ? s + "." : ""; };
-    const thesisState = () => { const n = thesisParts().filter(Boolean).length; return n === 3 ? "Covered" : n ? "Started" : "Not covered"; };
+    const thesisParts = () => S.th.map((t) => $trim(t).replace(/[.,;:\s]+$/, ""));
+    const thesis = () => { const s = thesisParts().filter($yes).join(", "); return s ? s + "." : ""; };
+    const thesisState = () => { const n = thesisParts().filter($yes).length; return n === 3 ? "Covered" : n ? "Started" : "Not covered"; };
 
     // The essay's parts in order, what belongs in each, and its share of the words.
     const sections = [{ name: "Introduction" }, ...E.points.map((x) => ({ name: x.label, point: x })), ...(E.other ? [{ name: E.other.label, other: true }] : []), { name: "Conclusion", end: true }];
@@ -439,7 +446,7 @@
     // ---------- step 1, the question
     const question = () => {
       const q = E.question, out = [];
-      const spots = E.pairs.map(([phrase, means], i) => ({ i, phrase, means, at: phrase ? q.toLowerCase().indexOf(phrase.toLowerCase()) : -1 }));
+      const spots = E.pairs.map(([phrase, means], i) => ({ i, phrase, means, at: phrase ? $low(q).indexOf($low(phrase)) : -1 }));
       const tap = (s) => btn("ae-kw", q.slice(s.at, s.at + s.phrase.length), () => { V.key = V.key === s.i ? null : s.i; render(); }, { "aria-pressed": String(V.key === s.i), "data-f": "k" + s.i });
       let at = 0;
       for (const s of spots.filter((s) => s.at >= 0).sort((a, b) => a.at - b.at)) {
@@ -508,7 +515,7 @@
         lines.textContent = "";
         const line = (x1, y1, x2, y2) => {
           const n = D.createElementNS("http://www.w3.org/2000/svg", "line");
-          for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) n.setAttribute(k, v);
+          for (const [k, v] of $pairs({ x1, y1, x2, y2 })) n.setAttribute(k, v);
           lines.append(n);
         };
         const top = r(holder.querySelector(".ae-head button"));
@@ -614,7 +621,7 @@
       const help = h("div"), sent = h("div");
       const total = () => sections.reduce((a, x) => a + count(written(x)), 0);
       const sendIt = btn("ae-go", "Send to ChatGPT", () => send(api,
-        "Here is my essay draft in my own words. Grade it or keep it, and do not rewrite it.\nQuestion: " + E.question + "\n\n" + sections.map(written).map((t) => t.trim()).filter(Boolean).join("\n\n"), sent));
+        "Here is my essay draft in my own words. Grade it or keep it, and do not rewrite it.\nQuestion: " + E.question + "\n\n" + sections.map(written).map((t) => $trim(t)).filter($yes).join("\n\n"), sent));
       const counts = () => {
         const n = count(written(s)), b = budget[i];
         counter.textContent = n + (b ? " of " + b : "") + " words" + (b && n > b ? ", " + (n - b) + " over" : "");
@@ -632,7 +639,7 @@
       const stuck = () => {
         const given = s.point ? s.point.stuck : s.other ? E.other.stuck : [];
         const asks = s.point ? [s.point.ask, ...s.point.facts.map((f) => f.ask)] : s.other ? [E.other.ask] : s.end ? ["After all your evidence, what is your answer to the question?"] : ["What is your answer to the question? Say it in one breath."];
-        const all = given.concat(asks.filter(Boolean), "Which fact from your notes would you use first here, and what does it show?", "What would someone who disagrees say at this point?");
+        const all = given.concat(asks.filter($yes), "Which fact from your notes would you use first here, and what does it show?", "What would someone who disagrees say at this point?");
         show(p("ae-p", all[V.stuck++ % all.length]));
       };
       const lacking = () => {
@@ -645,11 +652,11 @@
         if (!u) return show(p("ae-p", count(written(s)) ? "This simple check finds no vague sentence. Read it aloud once." : "Write a sentence first."));
         const rewrite = h("textarea", { class: "ae-field", placeholder: "Rewrite your sentence here" });
         const swap = btn("", "Use my rewrite", () => {
-          area.value = S.text[s.name] = written(s).replace(u.s, () => rewrite.value.trim());
+          area.value = S.text[s.name] = written(s).replace(u.s, () => $trim(rewrite.value));
           keep(); grow(area); counts();
           help.textContent = "";
         }, { disabled: true });
-        rewrite.oninput = () => { grow(rewrite); swap.disabled = !rewrite.value.trim(); };
+        rewrite.oninput = () => { grow(rewrite); swap.disabled = !$trim(rewrite.value); };
         show(p("ae-meta", "Your sentence"), p("ae-theirs", u.s), p("ae-p", u.why), h("label", { class: "ae-label" }, h("span", null, "Say it your way"), rewrite), h("div", { class: "ae-row" }, swap));
       };
       const turn = (label, to) => btn("ae-lnk", label, () => { S.sec = to; V.stuck = 0; keep(); render(); }, { disabled: to < 0 || to >= sections.length, "data-f": label });
@@ -681,14 +688,14 @@
       const step = (i, label) => btn("", label, () => go(i), { "aria-pressed": String(S.step === i), "data-f": "s" + i });
       root.textContent = "";
       root.append(...[
-        p("ae-meta", "Essay helper" + (E.subject ? ", " + E.subject.toLowerCase() : "")),
+        p("ae-meta", "Essay helper" + (E.subject ? ", " + $low(E.subject) : "")),
         S.step > 0 && E.question && h("h2", { class: "ae-h" }, E.question),
         h("div", { class: "ae-stages" },
           h("div", { class: "ae-stage" }, h("span", null, "Prep"), h("div", { class: "ae-steps" }, ["1 The question", "2 The map", "3 Your answer", "4 The outline"].map((t, i) => step(i, t)))),
           h("div", { class: "ae-stage" }, h("span", null, "Write"), h("div", { class: "ae-steps" }, step(4, "5 Write")))),
         ...(view.nodes || view).flat(3),
         !lasting() && p("ae-note", "Your words stay while this page is open. Send them to ChatGPT to keep them."),
-      ].filter(Boolean));
+      ].filter($yes));
       if (view.after) view.after();
       root.querySelectorAll("textarea").forEach(grow);
       if (focused) { const n = root.querySelector('[data-f="' + focused + '"]'); if (n) quietFocus(n); }

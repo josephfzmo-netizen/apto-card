@@ -13,6 +13,12 @@
   const W = window, D = document;
   // Built-ins used all through the card, named once so the built file stays under its size limit.
   const { max: $max, min: $min, abs: $abs, round: $round, floor: $floor } = Math, $isList = Array.isArray, $pairs = Object.entries;
+  const $yes = Boolean, $trim = (text) => text.trim(), $set = (rows) => new Set(rows);
+  const $each = (rows, fn) => rows.forEach(fn), $push = (rows, ...more) => rows.push(...more);
+  const $obj = (v) => typeof v === "object", $isText = (v) => typeof v === "string", $isFn = (v) => typeof v === "function", $isNum = (v) => typeof v === "number";
+  const $String = String, $Math = Math, $map = (rows) => new Map(rows), $say = (node, text) => { node.textContent = text; };
+  const $make = (tag) => D.createElement(tag), $drop = (node, ...names) => node.classList.remove(...names);
+  const $shape = (name) => D.createElementNS($SVG, name);
   const $warn = (what) => console.warn(what), $finite = Number.isFinite, $assign = Object.assign;
   const $attr = (node, name, value) => node.setAttribute(name, value), $get = (node, name) => node.getAttribute(name);
   const $low = (text) => text.toLowerCase(), $cls = (node, name) => node.classList.add(name);
@@ -27,12 +33,12 @@
   const ink = { dark: false, known: new WeakMap() };
   const VARIABLE = /var\(|currentcolor/i;
   const colour = (canvas, value) => {
-    if (typeof value !== "string" || !VARIABLE.test(value) || !canvas) return value;
+    if (!$isText(value) || !VARIABLE.test(value) || !canvas) return value;
     const inside = !!(canvas.closest && canvas.closest("#apto-card"));
     // One not placed anywhere yet can only mean the card's own names.
     if (!inside && (canvas.isConnected || !value.includes("--ap-"))) return value;
     let known = ink.known.get(canvas);
-    if (!known || known.size > 200) ink.known.set(canvas, (known = new Map()));
+    if (!known || known.size > 200) ink.known.set(canvas, (known = $map()));
     let out = inside ? known.get(value) : undefined;
     if (out === undefined) {
       const style = W.getComputedStyle(canvas);
@@ -122,6 +128,7 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}\
 & .bar:empty,& .act:empty{display:none}\
 & .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\
 & .fin{margin-left:auto}\
+& button.quiet{border:0;background:none;color:var(--ap-mu);text-decoration:underline}\
 & .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}\
 & .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}\
 & .pic svg{max-width:100%;height:auto}\
@@ -193,6 +200,7 @@ div:where(&) :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}
 & .mn{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:24px}\
 div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:1px solid var(--ap-line)}\
 & .mn li b{flex:none;width:24px;font-weight:600;color:var(--ap-mu);font-variant-numeric:tabular-nums}\
+& .mn.words li b{width:72px;overflow-wrap:anywhere}\
 & .mn li.now{border-bottom-color:var(--ap-acc);background:var(--ap-card)}\
 & .mn li.now :is(b,em){color:var(--ap-acc)}\
 & .mn :is(em,small){font-style:normal;color:var(--ap-mu);font-size:13px}\
@@ -228,7 +236,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 & .given{margin:0 0 14px;min-width:0}\
 & .passage{line-height:24px}\
 & .tbl{overflow-x:auto}\
-& table{border-collapse:collapse;font-size:14px;overflow-wrap:normal}\
+& table{border-collapse:collapse;color:inherit;font-size:14px;overflow-wrap:normal}\
 & th,& td{border:1px solid var(--ap-line);padding:6px 10px;text-align:left;vertical-align:top}\
 & th{background:var(--ap-card);font-weight:600}\
 & .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}\
@@ -257,7 +265,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return new Promise(() => {});
     };
     return import(THREE_URL).then((THREE) => {
-      const probe = D.createElement("canvas");
+      const probe = $make("canvas");
       if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) return gone("no WebGL");
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       waitingLine.remove();
@@ -280,7 +288,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (!width) return;
         wide_ = width;
         // Many names stand in two columns, so the stage is at least as tall as the longer one.
-        const height = $max(crowded() ? Math.ceil(labels.length / 2) * 40 + 8 : 0, $min(420, +(options.height)) || $round($max(240, $min(420, width * 0.6))));
+        const height = $max(crowded() ? $Math.ceil(labels.length / 2) * 40 + 8 : 0, $min(420, +(options.height)) || $round($max(240, $min(420, width * 0.6))));
         laid = null;
         renderer.setPixelRatio($min(W.devicePixelRatio || 1, 2));
         renderer.setSize(width, height, false);
@@ -305,10 +313,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           if (!o.geometry) return;
           if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
           ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-          wide = $max(wide, Math.hypot(ball.center.x - mid.x, ball.center.z - mid.z) + ball.radius);
+          wide = $max(wide, $Math.hypot(ball.center.x - mid.x, ball.center.z - mid.z) + ball.radius);
         });
         root.position.copy(mid).negate();
-        const tall = (bounds.max.y - bounds.min.y) / 2, tan = Math.tan((camera.fov * Math.PI) / 360);
+        const tall = (bounds.max.y - bounds.min.y) / 2, tan = $Math.tan((camera.fov * $Math.PI) / 360);
         // The view looks down a little, so width shows as some height too.
         const clear = crowded() ? $max(0.55, 1 - (1.6 * columnWidth()) / wrap.clientWidth) : 1;
         distance = ($max(wide / (tan * camera.aspect * clear), $max(tall + wide * 0.3, wide * 0.45) / tan) + wide * 0.3) * 1.06 || 8;
@@ -319,7 +327,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // A label is page text laid over the model: it always faces the student, follows the theme and stays sharp.
       // The same name again (whatever its case, spaces or plural s) adds a place for the one tag, not a second tag.
       const label = (text, position) => {
-        const key = String(fmt(text)).toLowerCase().replace(/\s+/g, "").replace(/s$/, "");
+        const key = $String(fmt(text)).toLowerCase().replace(/\s+/g, "").replace(/s$/, "");
         const first = key && labels.find((l) => l.key === key && l.element.isConnected);
         const tag = first ? first.element : el(wrap, "span", "l3", fmt(text));
         const object = position && position.isObject3D ? position : null;
@@ -329,8 +337,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const entry = { element: tag, object, position: point, key };
         if (!first) {
           entry.copies = [entry];
-          labels.push(entry);
-        } else if (first.copies.length < 60) first.copies.push(entry);
+          $push(labels, entry);
+        } else if (first.copies.length < 60) $push(first.copies, entry);
         return entry;
       };
       // Up to three names sit on their parts. More than that pile up, so they stand in a column at each side with a thin line
@@ -340,27 +348,27 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       let laid = null, leads = null, last = [], still = 0;
       const lay = (width, height, at) => {
         if (!leads) {
-          leads = $add(wrap, D.createElementNS($SVG, "svg"));
+          leads = $add(wrap, $shape("svg"));
           $attr(leads, "class", "leads");
         }
         $attr(leads, "width", width);
         $attr(leads, "height", height);
         for (const l of labels) {
           if (!l.lead) {
-            l.lead = $add(leads, D.createElementNS($SVG, "g"));
+            l.lead = $add(leads, $shape("g"));
             l.lead.innerHTML = '<line/><circle r="2.5"/>';
           }
           $cls(l.element, "col");
           l.element.style.maxWidth = columnWidth() + "px";
         }
-        const order = labels.map((l, i) => i).sort((a, b) => at[a][0] - at[b][0]), half = Math.ceil(order.length / 2);
+        const order = labels.map((l, i) => i).sort((a, b) => at[a][0] - at[b][0]), half = $Math.ceil(order.length / 2);
         [order.slice(0, half), order.slice(half)].forEach((side, right) => {
           side.sort((a, b) => at[a][1] - at[b][1]);
           const sizes = side.map((i) => [labels[i].element.offsetWidth, labels[i].element.offsetHeight]);
           const tops = side.map((i, k) => $max(4, at[i][1] - sizes[k][1] / 2));
           for (let k = 1; k < tops.length; k++) tops[k] = $max(tops[k], tops[k - 1] + sizes[k - 1][1] + 3);
           for (let k = tops.length - 1, floor = height - 4; k >= 0; floor = tops[k] - 3, k--) tops[k] = $min(tops[k], floor - sizes[k][1]);
-          side.forEach((i, k) => {
+          $each(side, (i, k) => {
             const x = right ? width - sizes[k][0] - 4 : 4;
             labels[i].spot = [right ? x : x + sizes[k][0], tops[k] + sizes[k][1] / 2];
             labels[i].element.style.left = x + "px";
@@ -397,13 +405,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           }
           put((l.on = best));
           // The model is centred, so a part with negative depth is on the far side.
-          depth.push(world.z / distance);
+          $push(depth, world.z / distance);
           world.project(camera);
           l.element.hidden = world.z > 1;
-          at.push([$max(0, $min(width, ((world.x + 1) / 2) * width)), $max(0, $min(height, ((1 - world.y) / 2) * height))]);
+          $push(at, [$max(0, $min(width, ((world.x + 1) / 2) * width)), $max(0, $min(height, ((1 - world.y) / 2) * height))]);
         }
         if (!crowded()) {
-          labels.forEach((l, i) => {
+          $each(labels, (l, i) => {
             const half = l.element.offsetWidth / 2;
             l.element.style.left = $max(half, $min(width - half, at[i][0])) + "px";
             l.element.style.top = $max(10, $min(height - 10, at[i][1])) + "px";
@@ -419,7 +427,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           lay(width, height, at);
           laid = { count: labels.length, view };
         }
-        labels.forEach((l, i) => {
+        $each(labels, (l, i) => {
           const far = depth[i] < (l.far ? -0.01 : -0.03), [line, dot] = l.lead.children;
           l.far = far;
           $flip(l.element, "far", far);
@@ -434,7 +442,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         });
       };
       // Drag turns, pinch and wheel zoom. touch-action leaves an up and down swipe to the page.
-      const pointers = new Map();
+      const pointers = $map();
       let gap = 0;
       const nearer = (factor) => { zoom = $max(0.35, $min(3, zoom * factor)); };
       canvas.onpointerdown = (e) => { touched = true; pointers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); gap = 0; turned = facing(); };
@@ -444,7 +452,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         pointers.set(e.pointerId, [e.clientX, e.clientY]);
         if (theirs && pointers.size === 1 && facing() !== turned) { turned = facing(); return; }
         if (pointers.size === 1) { spin = (e.clientX - last[0]) * 0.008; lift = (e.clientY - last[1]) * 0.008; return; }
-        const [a, b] = [...pointers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const [a, b] = [...pointers.values()], now = $Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (gap && now) nearer(gap / now);
         gap = now;
       };
@@ -485,7 +493,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // ---------------------------------------------------------------- strings
   // An object is never printed as "[object Object]": its text, label or value, else nothing.
-  const str = (s) => (s == null ? "" : typeof s !== "object" ? String(s) : String([s.text, s.label, s.value].find((x) => x != null && typeof x !== "object") ?? ""));
+  const str = (s) => (s == null ? "" : !$obj(s) ? $String(s) : $String([s.text, s.label, s.value].find((x) => x != null && !$obj(x)) ?? ""));
   const esc = (s) => str(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   // ^ and _ become superscript and subscript only after a letter, a digit or a closing bracket; a snake_case word stays as typed.
   // Bold and italic only when the stars clearly pair around words, so 2*3*4 and x**2 stay as typed.
@@ -500,7 +508,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (i % 2) return part;
       // A drawing or a tag cut off half way ends the words there.
       part = part.replace(/<(script|style|iframe)\b[\s\S]*?(<\/\1\s*>|$)/gi, "").replace(/<svg\b[\s\S]*$/i, "").replace(/<[a-z][\w-]*\s+[\w:-]+=[^>]*$/i, "");
-      const closed = new Set((part.match(/<\/[a-z][\w-]*/gi) || []).map((x) => x.slice(2).toLowerCase()));
+      const closed = $set((part.match(/<\/[a-z][\w-]*/gi) || []).map((x) => x.slice(2).toLowerCase()));
       return part.replace(/<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)\b([^<>]*)>/gi, (m, end, name, rest) => {
         if (!name) return "";
         if (/^(b|i|em|strong|sub|sup|br)$/i.test(name)) return /^\s*\/?$|=/.test(rest) ? "<" + end + name + ">" : m;
@@ -547,16 +555,16 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const isTable = (t) => $isList(t) && t.length > 0 && t.every(Array.isArray);
   // A table as rows of cells, {headers,rows}, or one object per row: all are drawn.
   const tableOf = (t) => {
-    if (!t || typeof t !== "object") return null;
+    if (!t || !$obj(t)) return null;
     const head = !$isList(t) && (t.headers || t.columns);
     const rows = $isList(t) ? t : [].concat(t.rows || $pairs(t));
     if (!rows.length) return null;
-    const keys = [...new Set(rows.flatMap((x) => (x && typeof x === "object" && !$isList(x) ? Object.keys(x) : [])))];
-    const out = rows.map((x) => ($isList(x) ? x : x && typeof x === "object" ? keys.map((k) => x[k]) : [x]));
+    const keys = [...$set(rows.flatMap((x) => (x && $obj(x) && !$isList(x) ? Object.keys(x) : [])))];
+    const out = rows.map((x) => ($isList(x) ? x : x && $obj(x) ? keys.map((k) => x[k]) : [x]));
     return head ? [[].concat(head), ...out] : keys.length ? [keys, ...out] : out;
   };
   const blocks = (raw) => {
-    const out = [], add = (kind, value) => out.push({ kind, value });
+    const out = [], add = (kind, value) => $push(out, { kind, value });
     if (str(raw.text)) add("text", str(raw.text));
     if (str(raw.code)) add("code", str(raw.code));
     const table = tableOf(raw.table);
@@ -567,7 +575,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     for (const [name, value] of $pairs(raw)) {
       if (KNOWN.test(name) || GIVES_AWAY.test(name)) continue;
       if (isTable(value)) add("table", value);
-      else if (!str(value) || typeof value !== "string") continue;
+      else if (!str(value) || !$isText(value)) continue;
       else if (CODE_LIKE.test(name)) add("code", value);
       else if (PASSAGE_LIKE.test(name) || /<svg\b/i.test(value) || (points && !out.length)) add(/\n[ \t]/.test(value) && !/<\/?(svg|b|br)\b/i.test(value) ? "code" : "text", value);
     }
@@ -588,7 +596,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // Takes the focus without moving the page.
   const quietFocus = (node) => node.focus({ preventScroll: true });
   const el = (box, tag, cls, html) => {
-    const e = $add(box, D.createElement(tag));
+    const e = $add(box, $make(tag));
     if (cls) e.className = cls;
     if (html) e.innerHTML = html;
     return e;
@@ -627,6 +635,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return { fill: paint(n), box };
     });
     for (const n of $all(svg, "text,tspan")) {
+      for (const t of n.childNodes) if (t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/\^\{?([+-]?\d+)\}?/g, (m, power) => [...power].map((c) => RAISED["0123456789+-".indexOf(c)]).join(""));
       const fill = paint(n), light = white.test(fill);
       if (!light && !black.test(fill)) continue;
       const x = at(n.closest("[x]") || n, "x"), y = at(n.closest("[y]") || n, "y") - 4;
@@ -640,7 +649,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // The same answer written another way counts; two different answers never become one.
   const RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ", LOWERED = "₀₁₂₃₄₅₆₇₈₉₊₋₍₎";
   const plain = (s, exact) => {
-    let t = str(s).trim()
+    let t = $trim(str(s))
       .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^{" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + "}")
       .replace(/[₀-₉₊₋₍₎]/g, (c) => "0123456789+-()"[LOWERED.indexOf(c)])
       // Accents come off letters only, so a struck-through sign such as "≠" stays itself.
@@ -668,7 +677,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // "f'(x) =", "y =", "dy/dx =" in front of an answer says which thing it is; dropped when the accepted answer has no "=".
   const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}\s*['’′]{0,2}\s*(?:\(\s*[a-z]\s*\))?)\s*=(?!=)\s*(?=\S)/i;
   // Chemical equations are compared by species and coefficient: order on a side, arrow style, spaces and states do not count.
-  const bareChem = (s) => str(s).replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 8320)).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
+  const bareChem = (s) => str(s).replace(/[₀-₉]/g, (c) => $String(c.charCodeAt(0) - 8320)).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
   const equation = (s) => {
     const sides = bareChem(s).replace(/[.;]\s*$/, "").split("=");
     if (sides.length !== 2) return null;
@@ -715,23 +724,23 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // ---------------------------------------------------------------- algebra, judged by its value
   // A small reader of its own, never new Function: what a student types is only ever read as numbers, letters and these signs.
-  const CALLS = { sqrt: Math.sqrt, ln: Math.log, log: Math.log10, sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp };
+  const CALLS = { sqrt: $Math.sqrt, ln: $Math.log, log: $Math.log10, sin: $Math.sin, cos: $Math.cos, tan: $Math.tan, exp: $Math.exp };
   const SHAPE = /simplif|factor|expand|simplest|lowest|\bforms?\b|scientific|exact|decimal|round|significant|sig\.? ?fig|in terms of|rationali[sz]e|complete the square|rewrite/i;
   const algebra = (source) => {
     const s = source.replace(/\*\*/g, "^").replace(/[−–—‐‑]/g, "-").replace(/[·⋅×∙]/g, "*").replace(/π/g, " pi ").replace(/[{]/g, "(").replace(/[}]/g, ")")
       .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^(" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + ")");
     // H2 and 9.8 m are a formula and a measurement, not algebra.
     if (/[A-Za-z]\d|\d\s*(mm|cm|km|nm|kg|mg|mL|ml|ms|Hz|Pa|kJ|mol)(?![A-Za-z])|\d\s+[msgLNJWVAK](?![A-Za-z(^])/.test(s)) return null;
-    const words = s.match(/\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|\S/g) || [], tokens = [], vars = new Set();
+    const words = s.match(/\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|\S/g) || [], tokens = [], vars = $set();
     for (const w of words) {
-      if (!/^[A-Za-z]/.test(w)) { tokens.push(w); continue; }
+      if (!/^[A-Za-z]/.test(w)) { $push(tokens, w); continue; }
       // "xcos" is x then cos; three or more loose letters, or two with a capital, are a word or a formula.
       let loose = "";
       for (const part of w.match(/sqrt|sin|cos|tan|exp|log|ln|pi|[A-Za-z]/g)) {
         if (part.length === 1 && part !== "e") loose += part;
         else loose = "";
         if (loose.length > 2 || (loose.length === 2 && loose !== $low(loose))) return null;
-        tokens.push(part);
+        $push(tokens, part);
       }
     }
     let at = 0, bars = 0, ok = true;
@@ -772,7 +781,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (/^[\d.]/.test(t)) { const n = +(t); if (Number.isNaN(n)) ok = false; return () => n; }
       if (t === "(") { const a = sum(); need(")"); return a; }
       if (t === "|") { bars++; const a = sum(); need("|"); bars--; return (v) => $abs(a(v)); }
-      if (t === "√") { const a = atom(); return (v) => Math.sqrt(a(v)); }
+      if (t === "√") { const a = atom(); return (v) => $Math.sqrt(a(v)); }
       if (CALLS.hasOwnProperty(t)) {
         const call = CALLS[t];
         // sin^2(x) is (sin x) squared.
@@ -782,8 +791,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         else for (a = power(); ok && starts(next()) && next() !== "(" && !CALLS.hasOwnProperty(next()); ) { const x = a, y = power(); a = (v) => x(v) * y(v); }
         return raised ? (v) => call(a(v)) ** raised(v) : (v) => call(a(v));
       }
-      if (t === "pi") return () => Math.PI;
-      if (t === "e") return () => Math.E;
+      if (t === "pi") return () => $Math.PI;
+      if (t === "e") return () => $Math.E;
       if (!/^[A-Za-z]$/.test(t)) { ok = false; return () => NaN; }
       // The constant of integration may be typed small.
       const name = t === "C" ? "c" : t;
@@ -808,7 +817,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     let checked = 0;
     for (let i = 1; i <= 60; i++) {
       const v = {};
-      names.forEach((name, j) => (v[name] = ((((i * [0.6180339887, 0.4142135624, 0.7320508076, 0.2360679775][j % 4]) % 1) * 2 - 1) * [1, 3, 10, 40][(i + j) % 4])));
+      $each(names, (name, j) => (v[name] = ((((i * [0.6180339887, 0.4142135624, 0.7320508076, 0.2360679775][j % 4]) % 1) * 2 - 1) * [1, 3, 10, 40][(i + j) % 4])));
       const x = a.f(v), y = b.f(v);
       // Where only one of the two has a value they are not the same; where neither has, or a number overflows, the point says nothing.
       if (Number.isNaN(x) !== Number.isNaN(y)) return false;
@@ -835,7 +844,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const JOINS = /\s*(?:[,;\n&]|\band\b|\s\+\s|(?<=[\p{L}\p{N})])\+(?=[\p{L}(]))\s*/iu;
   const listRight = (typed, accept, item) => {
     if (str(item.unit) || IN_ORDER.test(str(item.q) + " " + str(item.form)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
-    const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true)).filter(Boolean);
+    const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true)).filter($yes);
     const want = parts(accept);
     // Names only: two to eight of them, each a few words with a letter in it.
     if (want.length < 2 || want.length > 8 || !want.every((p) => /\p{L}/u.test(p) && p.length < 40) || want.every((p) => p.length < 2)) return false;
@@ -846,7 +855,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const wordsRight = (typed, accept, item) => {
     if (str(item.unit) || ![typed, accept].every((s) => /^[\p{L}\s.,;:'’!?-]+$/u.test(s) && !/\s-|-\s/.test(s))) return false;
     const letter = [typed, accept].some((s) => /\S\s+A(?!\p{L})/u.test(s));
-    const split = (s) => s.split(/[\s,;:.!?]+/).filter(Boolean);
+    const split = (s) => s.split(/[\s,;:.!?]+/).filter($yes);
     if (split(typed).length < 2 && split(accept).length < 2) return false;
     const core = (s) => {
       const w = split(s).map((x) => plain(x, item.caseSensitive === true));
@@ -874,9 +883,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // ChatGPT's data is not always tidy; anything that cannot be asked is left out, never thrown.
   const indexOf = (choices, a) => {
-    if (typeof a === "number") return choices[a] != null ? a : -1;
-    const t = $low(str(a).trim());
-    let i = choices.findIndex((c) => $low(str(c).trim()) === t);
+    if ($isNum(a)) return choices[a] != null ? a : -1;
+    const t = $low($trim(str(a)));
+    let i = choices.findIndex((c) => $low($trim(str(c))) === t);
     if (i < 0 && /^[a-z][).]?$/.test(t)) i = t.charCodeAt(0) - 97;
     if (i < 0 && /^\d+$/.test(t)) i = +(t);
     return choices[i] != null ? i : -1;
@@ -907,13 +916,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return [...body.childNodes].map((n) => D.importNode(n, true));
   };
   const drawing = (d) => {
-    if (typeof d === "function") return d;
-    const text = str(d).trim();
+    if ($isFn(d)) return d;
+    const text = $trim(str(d));
     if (!text) return null;
     if (text[0] === "<" && !/^<(b|i|em|strong)\b/i.test(text)) return (box) => box.append(...safeHtml(text));
     if (/^(async\s+)?(function\b|\(|[\w$]+\s*(=>|\([^)]*\)\s*\{))/.test(text)) {
       const source = /^(async\s+)?(?!function\b)[\w$]+\s*\([^)]*\)\s*\{/.test(text) ? text.replace(/^(async\s+)?/, "$1function ") : text;
-      try { const out = new Function("return (" + source + ")")(); if (typeof out === "function") return out; } catch (error) { $warn(error); }
+      try { const out = new Function("return (" + source + ")")(); if ($isFn(out)) return out; } catch (error) { $warn(error); }
       // Source that cannot be read is not shown to the student as text.
       return null;
     }
@@ -923,12 +932,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // ChatGPT's own name for the essay card, which the card already says above it.
   const LABEL = /^\W*essay[ _-]*(grade|grader|help|helper)?\W*$/i;
   const flat = (x) => list(x).flat(Infinity);
-  const textOf = (c) => (c && typeof c === "object" ? str(c.text ?? c.label ?? c.value ?? c.choice ?? c.option) : str(c));
+  const textOf = (c) => (c && $obj(c) ? str(c.text ?? c.label ?? c.value ?? c.choice ?? c.option) : str(c));
   // An item becomes a question only when its answer can be read for certain. Anything else with something to show is a
   // "look" step: shown, never scored. Only an item with nothing at all is left out.
   const readItem = (given) => {
-    if (typeof given === "string") given = { text: given };
-    if (!given || typeof given !== "object") return null;
+    if ($isText(given)) given = { text: given };
+    if (!given || !$obj(given)) return null;
     const raw = tidy(given);
     const essay = ["grade", "essay"].find((k) => raw[k] != null);
     const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, essay === "grade" ? added(raw.grade) : raw.essay) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
@@ -940,7 +949,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const look = (choices) => {
       const item = { ...base, kind: "look", choices: choices || [] };
       item.q = item.q || textOf(raw.front) || textOf(raw.back);
-      if (!item.q && !item.blocks.length) for (const [name, value] of $pairs(raw)) if (typeof value === "string" && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name) && !(essay && (isMark(name, value) || LABEL.test(value) || /^(activity|title)$/i.test(name)))) item.blocks.push({ kind: "text", value });
+      if (!item.q && !item.blocks.length) for (const [name, value] of $pairs(raw)) if ($isText(value) && value && !GIVES_AWAY.test(name) && !/^(svg|topic|draw|hint|why|unit|type|kind|id)$/i.test(name) && !(essay && (isMark(name, value) || LABEL.test(value) || /^(activity|title)$/i.test(name)))) $push(item.blocks, { kind: "text", value });
       return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
     };
     const tool = mnemonicItem(base, raw.mnemonic) || stepsItem(base, raw.steps);
@@ -949,37 +958,37 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back) } : look();
 
     if (raw.choices == null && raw.order != null) {
-      const steps = flat(raw.order).map(textOf).filter(Boolean);
-      return new Set(steps).size > 1 ? { ...base, q: base.q || "Put these in order", kind: "order", steps } : look(steps);
+      const steps = flat(raw.order).map(textOf).filter($yes);
+      return $set(steps).size > 1 ? { ...base, q: base.q || "Put these in order", kind: "order", steps } : look(steps);
     }
     if (raw.choices == null && raw.pairs != null) {
-      const both = (p) => ($isList(p) ? [textOf(p[0]), textOf(p[1])] : p && typeof p === "object" ? [textOf(p.left ?? p.term ?? p.a ?? p.from), textOf(p.right ?? p.definition ?? p.b ?? p.to ?? p.match)] : ["", ""]);
-      const all = ($isList(raw.pairs) ? raw.pairs : raw.pairs && typeof raw.pairs === "object" ? $pairs(raw.pairs) : []).map(both);
+      const both = (p) => ($isList(p) ? [textOf(p[0]), textOf(p[1])] : p && $obj(p) ? [textOf(p.left ?? p.term ?? p.a ?? p.from), textOf(p.right ?? p.definition ?? p.b ?? p.to ?? p.match)] : ["", ""]);
+      const all = ($isList(raw.pairs) ? raw.pairs : raw.pairs && $obj(raw.pairs) ? $pairs(raw.pairs) : []).map(both);
       const good = all.filter((p) => p[0] && p[1]);
       // A pair with one side missing cannot be matched; its other side is still shown.
-      const half = all.filter((p) => !(p[0] && p[1])).map((p) => p[0] || p[1]).filter(Boolean);
-      if (half.length && good.length > 1) base.blocks.push({ kind: "text", value: half.join("\n") });
-      return good.length > 1 ? { ...base, q: base.q || "Match each pair", kind: "match", pairs: good } : look(all.flat().filter(Boolean));
+      const half = all.filter((p) => !(p[0] && p[1])).map((p) => p[0] || p[1]).filter($yes);
+      if (half.length && good.length > 1) $push(base.blocks, { kind: "text", value: half.join("\n") });
+      return good.length > 1 ? { ...base, q: base.q || "Match each pair", kind: "match", pairs: good } : look(all.flat().filter($yes));
     }
 
-    const rows = flat(raw.choices && typeof raw.choices === "object" && !$isList(raw.choices) ? Object.values(raw.choices) : raw.choices);
+    const rows = flat(raw.choices && $obj(raw.choices) && !$isList(raw.choices) ? Object.values(raw.choices) : raw.choices);
     let texts = rows.map(textOf);
-    const flagged = rows.map((c, i) => (c && typeof c === "object" && (String(c.correct ?? c.isCorrect) === "true") ? i : -1)).filter((i) => i >= 0);
+    const flagged = rows.map((c, i) => (c && $obj(c) && ($String(c.correct ?? c.isCorrect) === "true") ? i : -1)).filter((i) => i >= 0);
     let answer = raw.answer == null && flagged.length ? (flagged.length > 1 ? flagged : flagged[0]) : raw.answer;
     const truth = flat(answer).length === 1 && /^(true|false)$/i.test(str(flat(answer)[0]));
     if (!rows.length && raw.accept == null && truth) { texts = ["True", "False"]; answer = str(flat(answer)[0]).toLowerCase() === "true" ? 0 : 1; }
     const choices = texts.filter((c) => c !== "");
     if (rows.length || choices.length) {
       // Positions are counted as written; one that points at nothing readable makes the whole answer unreadable.
-      const wanted = flat(answer), found = wanted.map((a) => indexOf(texts, textOf(a) || (typeof a === "boolean" ? String(a) : "")));
-      const numbered = wanted.map((a, i) => (typeof a === "number" && texts[a] != null ? a : found[i]));
-      const right = [...new Set(numbered.map((i) => (i >= 0 && texts[i] ? choices.indexOf(texts[i]) : -1)))];
+      const wanted = flat(answer), found = wanted.map((a) => indexOf(texts, textOf(a) || (typeof a === "boolean" ? $String(a) : "")));
+      const numbered = wanted.map((a, i) => ($isNum(a) && texts[a] != null ? a : found[i]));
+      const right = [...$set(numbered.map((i) => (i >= 0 && texts[i] ? choices.indexOf(texts[i]) : -1)))];
       if (!asks || choices.length < 2 || !wanted.length || right.some((i) => i < 0)) return look(choices);
       // One line per wrong choice, in the order the choices were written.
       const whyNot = $isList(raw.no) ? choices.map((c) => str(raw.no[texts.indexOf(c)])) : undefined;
       return { ...base, kind: $isList(answer) ? "many" : "one", choices, right, whyNot };
     }
-    const accept = flat(raw.accept != null ? raw.accept : answer).map(textOf).filter(Boolean);
+    const accept = flat(raw.accept != null ? raw.accept : answer).map(textOf).filter($yes);
     if (!asks || !accept.length) return look();
     const item = { ...base, kind: "typed", accept, unit: str(raw.unit), tolerance: raw.tolerance, caseSensitive: raw.caseSensitive === true, form: str(raw.form) };
     item.form = formOf(item);
@@ -989,42 +998,64 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // A list to learn by heart. "Abducens|abducent": the first name is shown, any of them is accepted.
   // ChatGPT sends the list in several shapes: names, {term: meaning}, [term, meaning] rows or {term, meaning} objects.
   const listed = (src) => {
-    if (typeof src === "string") return src.split(/[,;\n]/);
+    if ($isText(src)) return src.split(/[,;\n]/);
     const own = (o) => o.term ?? o.name ?? o.word ?? o.front ?? o.item;
-    if (src && typeof src === "object" && !$isList(src) && !textOf(src) && !own(src)) return $pairs(src);
+    if (src && $obj(src) && !$isList(src) && !textOf(src) && !own(src)) return $pairs(src);
     const rows = list(src);
     return (rows.every((x) => $isList(x) && x.length === 2) ? rows : flat(rows)).map((x) => {
-      if ($isList(x) || !x || typeof x !== "object") return x;
+      if ($isList(x) || !x || !$obj(x)) return x;
       return [textOf(own(x) ?? x), str(x.meaning ?? x.definition ?? x.means ?? x.back ?? x.note)];
     });
   };
   const mnemonicItem = (base, given) => {
     if (given == null || given === "") return null;
-    const m = typeof given !== "object" ? { device: given } : $isList(given) ? { items: given } : given;
+    const m = !$obj(given) ? { device: given } : $isList(given) ? { items: given } : given;
     const rows = listed(m.items ?? m.list ?? m.names ?? m.terms ?? m.words).map((x) => ($isList(x) ? [textOf(x[0]), str(x[1])] : [str(x), ""]))
-      .map(([name, note]) => [name.split("|").map((n) => n.trim()).filter(Boolean), note]).filter((row) => row[0].length);
+      .map(([name, note]) => [name.split("|").map((n) => $trim(n)).filter($yes), note]).filter((row) => row[0].length);
     const device = str(m.device), cue = str(m.cue) || base.q;
     if (!rows.length) {
       // Nothing to recall: the trick is still shown.
       if (!device && !cue) return null;
       return { ...base, kind: "look", choices: [], q: cue, blocks: base.blocks.concat(device ? [{ kind: "text", value: device }] : []) };
     }
-    const names = rows.map((row) => row[0]), words = unmark(device).split(/\s+/).map((w) => letters_(w)).filter(Boolean);
+    // A row of the trick's word and the real term ("Please", "Prophase"): the term is the name, the word is its hint.
+    const said = unmark(device + " " + cue).split(/\s+/).map((w) => letters_(w));
+    const hinted = rows.every(([[name], note]) => said.includes(letters_(name)) && note.split(/\s+/).length < 5 && letters_(note)[0] === letters_(name)[0] && letters_(note) !== letters_(name));
+    const hints = hinted ? rows.map((row) => row[0][0]) : null;
+    if (hinted) rows.forEach((row) => { row.splice(0, 2, row[1].split("|"), ""); });
+    // "Name = what it does" and "Name: what it does" are recalled by the name, and "High specific heat" by the words
+    // after the adjective when no other row has them.
+    const heads = rows.map(([[first]]) => /^([^=:]*[a-z]{3}[^=:]*?)(\s+=|:)\s/i.exec(first)?.[1] || first);
+    // "Photosystem II (PSII)" is also both of its halves; words in brackets count only when they read as a short form.
+    // "Olfactory nerve (CN I)" is also "Olfactory" when every name ends in the same word. A name two rows would share is no name.
+    const bare = heads.map((h) => h.replace(/\s*\([^()]*\)$/, "") || h), last = bare.map((h) => /\s(\S+)$/.exec(h)?.[1].toLowerCase());
+    const cut = rows.length > 1 && last[0] && last.every((w) => w === last[0]) ? bare.map((h) => h.replace(/\s+\S+$/, "")) : bare;
+    rows.forEach(([all], i) => {
+      const short = /\(([^()]{2,8})\)$/.exec(heads[i])?.[1];
+      if (short && /^[A-Z0-9 -]*[A-Z][A-Za-z0-9 -]*[A-Z0-9]$/.test(short)) $push(all, short);
+      for (const names of [bare, cut]) if (names.filter((n) => letters_(n) === letters_(names[i])).length < 2) $push(all, names[i]);
+    });
+    rows.forEach(([all], i) => {
+      $push(all, heads[i]);
+      const rest = /^(?:very )?(?:high|low|strong|weak|large|small)(?:er)? (.+)/i.exec(heads[i])?.[1];
+      if (rest && !rows.some(([other], j) => j !== i && other.some((n) => letters_(n).includes(letters_(rest))))) $push(all, rest);
+    });
+    const names = rows.map((row) => row[0]), words = unmark(device).split(/\s+/).map((w) => letters_(w)).filter($yes);
     // Letters are given only when every word of the trick starts its own name.
     const fits = words.length === names.length && names.every((n, i) => n.some((v) => letters_(v)[0] === words[i][0] || letters_(v.replace(/^(the|an?)\s+/i, ""))[0] === words[i][0]));
-    const letters = !device ? names.map((n) => unmark(n[0]).charAt(0).toUpperCase()) : fits ? words.map((w) => w[0].toUpperCase()) : null;
-    return { ...base, kind: "mnemonic", q: cue, device, names, notes: rows.map((row) => row[1]), letters, pairs: names.map((n) => [n[0]]) };
+    const letters = hints || (!device ? names.map((n) => unmark(n[0]).charAt(0).toUpperCase()) : fits ? words.map((w) => w[0].toUpperCase()) : null);
+    return { ...base, kind: "mnemonic", q: cue, device, names, notes: rows.map((row) => row[1]), letters, hints, pairs: heads.map((n) => [n]) };
   };
   // A problem worked one step at a time.
   const stepsItem = (base, w) => {
-    const list_ = w && typeof w === "object" ? list(w.list).filter((x) => x && typeof x === "object" && str(x.ask) && (x.answer != null || x.accept != null)) : [];
+    const list_ = w && $obj(w) ? list(w.list).filter((x) => x && $obj(x) && str(x.ask) && (x.answer != null || x.accept != null)) : [];
     if (!list_.length) return null;
     // "Step 1:" in front of the first ask is not said twice: the card counts the steps itself.
     const asks = list_.map((x, i) => {
       const m = /^\s*step\s*(\d+)\s*[:.](?!\d)\s*/i.exec(str(x.ask));
       return m && +(m[1]) === i + 1 ? { ...x, ask: str(x.ask).slice(m[0].length) || str(x.ask) } : x;
     });
-    return { ...base, kind: "steps", q: str(w.problem) || base.q, given: flat(w.given).map(str).filter(Boolean), end: str(w.end), list: asks, tried: 0 };
+    return { ...base, kind: "steps", q: str(w.problem) || base.q, given: flat(w.given).map(str).filter($yes), end: str(w.end), list: asks, tried: 0 };
   };
   // Only the card's added-up total is printed: a score, mark, percent or letter ChatGPT sends beside it is left out.
   const isMark = (k, v) => {
@@ -1035,7 +1066,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // Everything but those, at any depth; the named fields of the grade and its lines are the card's own.
   const added = (v, own = ["question", "essay", "before", "lines"]) => {
     if ($isList(v)) return v.map((x) => added(x, own));
-    if (!v || typeof v !== "object") return isMark("", v) ? "" : v;
+    if (!v || !$obj(v)) return isMark("", v) ? "" : v;
     return Object.fromEntries($pairs(v).filter(([k, x]) => own.includes(k) || !isMark(k, x)).map(([k, x]) => [k,
       k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
   };
@@ -1044,8 +1075,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const own = W.__aptoEssay && W.__aptoEssay[kind];
     if (own) return own(box, data, api);
     const show = (x) => {
-      if (x && typeof x === "object") Object.values(x).forEach(show);
-      else if (typeof x === "string" && x) el(box, "p", "", fmt(x));
+      if (x && $obj(x)) Object.values(x).forEach(show);
+      else if ($isText(x) && x) el(box, "p", "", fmt(x));
     };
     show(data);
   };
@@ -1076,8 +1107,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (s.others?.filter((c) => c && shown.search(phrase(c)) >= 0).length > 1) continue;
       for (const a of s.answers.map(unmark)) {
         const m = /^\s*([-+\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*(\D{0,12})$/.exec(a);
-        if (m) numbers.push([numberIn(m[1].replace(/^\+|,/g, "")), $abs(+(s.slack) || 0)]);
-        else if (a.trim().length > 1 && !phrase(a.trim()).test(asked)) words.push(phrase(a.trim()));
+        if (m) $push(numbers, [numberIn(m[1].replace(/^\+|,/g, "")), $abs(+(s.slack) || 0)]);
+        else if ($trim(a).length > 1 && !phrase($trim(a)).test(asked)) $push(words, phrase($trim(a)));
       }
     }
     const hit = (x) => x != null && !given.includes(x) && numbers.some(([want, slack]) => want != null && $abs(x - want) <= slack + $abs(want) * 0.001);
@@ -1097,12 +1128,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const spots = [];
         const walk = D.createTreeWalker(part, 5);
         for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-          if (node.nodeType === 3) { if (!node.parentNode.closest("style,script,.tick")) spots.push([node, "data", node.data]); }
-          else for (const a of SPOKEN) if (node.hasAttribute(a)) spots.push([node, a, $get(node, a)]);
+          if (node.nodeType === 3) { if (!node.parentNode.closest("style,script,.tick")) $push(spots, [node, "data", node.data]); }
+          else for (const a of SPOKEN) if (node.hasAttribute(a)) $push(spots, [node, a, $get(node, a)]);
         }
         const originals = spots.map(([node, key, value]) => { const r = was.get(node)?.[key]; return r && r.shown === value ? r.own : value; });
         const mask = item && masker(item, originals.join(" | "));
-        spots.forEach(([node, key, value], i) => {
+        $each(spots, ([node, key, value], i) => {
           const own = originals[i], shown = mask ? mask(own) : own;
           (was.get(node) || was.set(node, {}).get(node))[key] = { own, shown };
           if (shown === value) return;
@@ -1138,7 +1169,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // ---------------------------------------------------------------- one step's answer
   const UNIT_WORDS = { gram: "g", mole: "mol", litre: "l", liter: "l", metre: "m", meter: "m", second: "s", joule: "j", newton: "n" };
-  const unitOf = (u) => { const t = $low(str(u).trim()).replace(/\s+/g, ""); return UNIT_WORDS[t.replace(/s$/, "")] || t; };
+  const unitOf = (u) => { const t = $low($trim(str(u))).replace(/\s+/g, ""); return UNIT_WORDS[t.replace(/s$/, "")] || t; };
   // "" when right, else what to tell the student. A step with choices is given the choice's number.
   const stepSays = (step, given) => {
     const slips = list(step.slips).filter(Array.isArray), choices = list(step.choices).map(textOf);
@@ -1147,7 +1178,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const slip = slips.find((p) => indexOf(choices, p[0]) === given);
       return slip ? str(slip[1]) : "Not this one.";
     }
-    const answer = unmark(flat(step.accept != null ? step.accept : step.answer)[0]), want = number(answer.trim());
+    const answer = unmark(flat(step.accept != null ? step.accept : step.answer)[0]), want = number($trim(answer));
     if (want == null) return typedRight(given, { accept: flat(step.accept != null ? step.accept : step.answer).map(str), unit: str(step.unit), q: str(step.ask), tolerance: step.tolerance }) ? "" : "Not this.";
     const m = /^\s*([+\-\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)\s*(.*?)\s*\.?\s*$/i.exec(str(given));
     let text = m && m[1].replace("\u2212", "-").replace(/\s+/g, "");
@@ -1172,7 +1203,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (want.length < 6) return q;
     let bare = "";
     const at = [];
-    for (let i = 0; i < q.length; i++) if (!/\s/.test(q[i])) { bare += q[i]; at.push(i); }
+    for (let i = 0; i < q.length; i++) if (!/\s/.test(q[i])) { bare += q[i]; $push(at, i); }
     const k = bare.indexOf(want);
     if (k < 0) return q;
     return (q.slice(0, at[k]) + q.slice(at[k + want.length - 1] + 1)).replace(/```[\w+#-]*\s*```/g, "").replace(/`\s*`/g, "").trim();
@@ -1194,8 +1225,25 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const t = clean(str(s).replace(/[{}^_`*]/g, "")).replace(/[\s.!:,]+$/, "");
     return t && t.split(" ").length <= 4 && !/\?|^(what|which|who|how|why|when|where|define|name|explain|list|is|are|does|do)\b/i.test(t) ? t : "";
   };
-  const nameItems = (items, cardTopic) => {
-    for (const item of items) item.name = (item.kind === "flip" && term(item.front)) || clean(item.topic) || (item.kind === "flip" && term(item.back)) || cardTopic;
+  // A problem is never named after its drawing.
+  const idea = (s) => (/\b(diagram|drawing|figure|picture|illustration|sketch)$/i.test($trim(str(s))) ? "" : clean(s));
+  // "Example" names nothing: the column of the card's table that holds the answer does.
+  const generic = (s) => /^examples?$/i.test($trim(str(s)));
+  const columnOf = (item, tables) => {
+    const answers = (item.right ? item.right.map((i) => item.choices[i]) : item.accept || []).map((a) => letters_(a)).filter($yes);
+    for (const [head, ...rows] of tables) for (const row of rows) {
+      const c = row.findIndex((cell) => answers.includes(letters_(str(cell))));
+      const name = c > 0 ? clean(head[c]) : c === 0 ? clean(row[0]) : "";
+      if (name && !generic(name)) return name;
+    }
+    return "";
+  };
+  const nameItems = (items, cardTopic, every = items) => {
+    const tables = every.flatMap((item) => item.blocks.filter((b) => b.kind === "table").map((b) => b.value));
+    for (const item of items) {
+      const name = (item.kind === "flip" && term(item.front)) || (item.kind === "steps" ? idea(item.topic) : clean(item.topic)) || (item.kind === "flip" && term(item.back)) || cardTopic;
+      item.name = generic(name) ? columnOf(item, tables) || (generic(cardTopic) ? "study" : cardTopic) : name;
+    }
   };
 
   // ---------------------------------------------------------------- the order of the choices
@@ -1211,7 +1259,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     /(?:^|[.;:!?] )\(?[B-I]\)? is\b|\b[A-I] is (?:wrong|correct|right|incorrect)\b|\([A-I]\)/,
   ];
   const keepsOrder = (item, raw) => raw.keepOrder === true ||
-    item.choices.every((c) => YES_NO.test(c.trim())) || item.choices.some((c) => YES_NO.test(c.trim()) && item.choices.length < 4) ||
+    item.choices.every((c) => YES_NO.test($trim(c))) || item.choices.some((c) => YES_NO.test($trim(c)) && item.choices.length < 4) ||
     item.choices.every((c) => ORDERED.test(c)) ||
     [...item.choices, item.q, item.why, item.hint, ...(item.whyNot || [])].some((text) => BY_PLACE.some((rule) => rule.test(text)));
   const shuffle = (item, random) => {
@@ -1231,18 +1279,18 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const j = $floor(random() * (i + 1));
       [out[i], out[j]] = [out[j], out[i]];
     }
-    for (let n = 1; n < out.length && out.every((t, i) => t === texts[i]); n++) out.push(out.shift());
+    for (let n = 1; n < out.length && out.every((t, i) => t === texts[i]); n++) $push(out, out.shift());
     return out;
   };
 
   // The questions as they will be asked. data.seed fixes the order, for tests.
   const prepare = (data) => {
     let seed = ($abs($floor(+(data.seed))) % 2147483646) + 1;
-    const random = data.seed == null ? Math.random : () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const random = data.seed == null ? $Math.random : () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     if (data.seed != null) for (let i = 0; i < 8; i++) random();
     let rows = flat([data.items, data.questions, data.cards]).filter((x) => x != null);
     // A card written as one question, without the list around it.
-    if (!rows.length && ["q", "question", "front", "choices", "mnemonic", "steps", "grade", "essay"].some((k) => data[k])) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
+    if (!rows.length && ["q", "question", "front", "choices", "mnemonic", "steps", "grade", "essay", "table"].some((k) => data[k])) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
     return rows.map((raw, i) => {
       let item = null;
       try {
@@ -1258,11 +1306,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       } catch (error) { $warn(error); }
       if (!item) $warn("apto card: item " + (i + 1) + " left out, it has nothing to show");
       return item;
-    }).filter(Boolean).flatMap((item) => (item.kind === "match" && item.pairs.length > 16 ? boards(item, random) : [item]));
+    }).filter($yes).flatMap((item) => (item.kind === "match" && item.pairs.length > 16 ? boards(item, random) : [item]));
   };
   // More pairs than fit one board go on even boards, each pair on exactly one.
   const boards = (item, random) => {
-    const count = Math.ceil(item.pairs.length / 16), size = item.pairs.length / count;
+    const count = $Math.ceil(item.pairs.length / 16), size = item.pairs.length / count;
     return Array.from({ length: count }, (_, n) => {
       const pairs = item.pairs.slice($round(n * size), $round((n + 1) * size));
       const rest = n ? { draw: null, map: null, words: null, graph: null, live: false } : {};
@@ -1307,11 +1355,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       }
       box = best.next;
       $assign(w, { r: best.r, c: best.c, d: best.d });
-      placed.push(w);
+      $push(placed, w);
       return true;
     };
     // A word with no crossing yet may get one after later words are down.
-    all.filter((w) => !place(w)).forEach((w) => { if (!place(w)) loose.push(w); });
+    all.filter((w) => !place(w)).forEach((w) => { if (!place(w)) $push(loose, w); });
     return { cells, placed, loose, box };
   };
   // Which order is tried decides which words fit: all orders up to 5 words, else 150 from a fixed seed, within 25 ms.
@@ -1320,7 +1368,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const all = words.map((w) => ({ ...w })).sort((a, b) => b.a.length - a.a.length);
     const orders = [all];
     if (all.length <= 5) {
-      const permute = (head, rest) => rest.length ? rest.forEach((w, i) => permute([...head, w], rest.filter((x, j) => j !== i))) : orders.push(head);
+      const permute = (head, rest) => rest.length ? $each(rest, (w, i) => permute([...head, w], rest.filter((x, j) => j !== i))) : $push(orders, head);
       permute([], all);
     } else {
       let seed = 1;
@@ -1331,7 +1379,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const j = seed % (i + 1);
           [order[i], order[j]] = [order[j], order[i]];
         }
-        orders.push(order);
+        $push(orders, order);
       }
     }
     const began = performance.now();
@@ -1354,7 +1402,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // A word's topic when none was given: a word written in capitals is saved in normal case. A short one stays in capitals
   // only when the data writes it that way somewhere else ("DNA" in a clue).
   const readWords = (data) => {
-    const rows = list(data.words).filter(Boolean).map((w) => (typeof w === "string" ? { word: w } : w.word == null ? { ...w, word: w.answer } : w));
+    const rows = list(data.words).filter($yes).map((w) => ($isText(w) ? { word: w } : w.word == null ? { ...w, word: w.answer } : w));
     // The word lists themselves are no evidence of how a word is written.
     let elsewhere = "";
     try { elsewhere = JSON.stringify([data.topic, data.items, rows.map((w) => [w.topic, w.clue])], (key, value) => (key === "words" ? undefined : value)) || ""; } catch (error) { /* nothing to look in */ }
@@ -1362,7 +1410,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // A few capitals among ordinary words are abbreviations; a list that is all capitals is just written that way.
     const all = rows.every((w) => shouted(str(w.word)));
     return rows.map((w) => {
-      const word = str(w.word).trim();
+      const word = $trim(str(w.word));
       // A crossword answer is saved under the word itself.
       let topic = "";
       if (word) {
@@ -1373,7 +1421,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     }).filter((w) => w.a);
   };
 
-  const letter = (i) => (i >= 26 ? letter($floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+  const letter = (i) => (i >= 26 ? letter($floor(i / 26) - 1) : "") + $String.fromCharCode(65 + (i % 26));
 
   // How well a box of an exam map is known, as the student's profile words it.
   const LEVELS = ["New", "Learning", "Shaky", "Solid", "Mastered", "Fading"];
@@ -1388,9 +1436,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // ids: every box. links: {from, to, up} with up true for a link that closes a loop. size(id) and words(link) measure.
   const layered = (ids, links, size, words, width) => {
     const down = links.map((l) => (l.up ? [l.to, l.from] : [l.from, l.to]));
-    const min = new Map(ids.map((id) => [id, 0]));
+    const min = $map(ids.map((id) => [id, 0]));
     const layering = () => {
-      const layer = new Map(min);
+      const layer = $map(min);
       for (let pass = 0, moved = true; moved && pass <= ids.length; pass++) {
         moved = false;
         for (const [a, b] of down) if (layer.get(b) < layer.get(a) + 1) { layer.set(b, layer.get(a) + 1); moved = true; }
@@ -1404,15 +1452,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
     const build = (layer) => {
       const ranks = [], put = (r, n) => ((ranks[r] || (ranks[r] = [])).push(n), n);
-      const at = new Map(ids.map((id) => [id, put(2 * layer.get(id), { id, ...size(id), up: [], under: [] })]));
+      const at = $map(ids.map((id) => [id, put(2 * layer.get(id), { id, ...size(id), up: [], under: [] })]));
       const chains = links.map((link, i) => {
         const [a, b] = down[i], top = 2 * layer.get(a), end = 2 * layer.get(b), box = link.label && words(link);
         // The words sit by whichever end has fewer links, so it is clear whose they are.
         const near = down.filter((e) => e[0] === a).length > down.filter((e) => e[1] === b).length ? end - 1 : top + 1;
         const chain = [at.get(a)];
         chain.link = link;
-        for (let r = top + 1; r < end; r++) chain.push(put(r, box && r === near ? { w: box.w, h: box.h, link, up: [], under: [] } : { w: 4, h: 0, up: [], under: [] }));
-        chain.push(at.get(b));
+        for (let r = top + 1; r < end; r++) $push(chain, put(r, box && r === near ? { w: box.w, h: box.h, link, up: [], under: [] } : { w: 4, h: 0, up: [], under: [] }));
+        $push(chain, at.get(b));
         for (let k = 1; k < chain.length; k++) { chain[k - 1].under.push(chain[k]); chain[k].up.push(chain[k - 1]); }
         return chain;
       });
@@ -1427,7 +1475,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (wide < 0) break;
       const row = [wide, wide + 1, wide - 1].filter((r) => r >= 0 && r % 2 === 0 && graph.ranks[r]).map((r) => graph.ranks[r].filter((n) => n.id != null)).find((boxes) => boxes.length > 1);
       if (!row) break;
-      row.forEach((n, i) => { if (i % 2) min.set(n.id, layer.get(n.id) + 1); });
+      $each(row, (n, i) => { if (i % 2) min.set(n.id, layer.get(n.id) + 1); });
       layer = layering();
       graph = build(layer);
     }
@@ -1436,7 +1484,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const crossings = (ranks, from = 0, to = ranks.length - 1) => {
     let total = 0;
     for (let r = $max(0, from); r < $min(to, ranks.length - 1); r++) {
-      const place = new Map(ranks[r + 1].map((n, i) => [n, i])), seen = [];
+      const place = $map(ranks[r + 1].map((n, i) => [n, i])), seen = [];
       for (const n of ranks[r]) {
         const mine = n.under.map((m) => place.get(m));
         for (const i of mine) total += seen.filter((j) => j > i).length;
@@ -1457,13 +1505,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const downward = !(pass % 2);
         for (let k = 1; k < ranks.length; k++) {
           const r = downward ? k : ranks.length - 1 - k;
-          const place = new Map(ranks[downward ? r - 1 : r + 1].map((n, i) => [n, i]));
+          const place = $map(ranks[downward ? r - 1 : r + 1].map((n, i) => [n, i]));
           ranks[r].map((n, i) => {
             const near = downward ? n.up : n.under;
             return [near.length ? near.reduce((sum, m) => sum + place.get(m), 0) / near.length : i, i, n];
           }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((x, i) => (ranks[r][i] = x[2]));
         }
-        ranks.forEach((rank, r) => {
+        $each(ranks, (rank, r) => {
           let count = crossings(ranks, r - 1, r + 1);
           for (let i = 0; i + 1 < rank.length && count; i++) {
             [rank[i], rank[i + 1]] = [rank[i + 1], rank[i]];
@@ -1476,36 +1524,36 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (count < fewest) { fewest = count; best = ranks.map((rank) => rank.slice()); }
       }
     }
-    if (best) best.forEach((rank, r) => ranks[r].splice(0, rank.length, ...rank));
+    if (best) $each(best, (rank, r) => ranks[r].splice(0, rank.length, ...rank));
   };
   // Boxes and lanes joined into one block share one x, which is what makes a line exactly straight.
   const columns = (ranks, groups) => {
-    for (const rank of ranks) rank.forEach((n, i) => { n.block = { nodes: [n], after: [] }; n.prev = rank[i - 1]; n.next = rank[i + 1]; });
+    for (const rank of ranks) $each(rank, (n, i) => { n.block = { nodes: [n], after: [] }; n.prev = rank[i - 1]; n.next = rank[i + 1]; });
     // A join that would put a block on both sides of another is refused.
     const reaches = (a, b) => {
-      const seen = new Set([a]), todo = [a];
+      const seen = $set([a]), todo = [a];
       while (todo.length) for (const n of todo.pop().nodes) if (n.next) {
         const to = n.next.block;
         if (to === b) return true;
-        if (!seen.has(to)) seen.add(to), todo.push(to);
+        if (!seen.has(to)) seen.add(to), $push(todo, to);
       }
       return false;
     };
     const join = (m, n) => {
       const a = m.block, b = n.block;
       if (a === b || reaches(a, b) || reaches(b, a)) return;
-      for (const node of b.nodes) { node.block = a; a.nodes.push(node); }
+      for (const node of b.nodes) { node.block = a; $push(a.nodes, node); }
     };
     for (const group of groups) for (let k = 1; k < group.length; k++) join(group[k - 1], group[k]);
     // Left to right order of the blocks, and the least distance between their centres.
-    const blocks = [...new Set([].concat(...ranks).map((n) => n.block))];
+    const blocks = [...$set([].concat(...ranks).map((n) => n.block))];
     for (const b of blocks) { b.half = $max(...b.nodes.map((n) => n.w / 2)); b.before = 0; }
     for (const rank of ranks) for (let i = 1; i < rank.length; i++) {
       rank[i - 1].block.after.push([rank[i].block, sep(rank[i - 1], rank[i])]);
       rank[i].block.before++;
     }
     const sorted = blocks.filter((b) => !b.before);
-    for (const b of sorted) for (const [to] of b.after) if (!--to.before) sorted.push(to);
+    for (const b of sorted) for (const [to] of b.after) if (!--to.before) $push(sorted, to);
     let need = 0;
     for (const b of sorted) b.low = b.half;
     for (const b of sorted) {
@@ -1519,7 +1567,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // Straight chains first, then each lane step by step; a column the card has no room for is left out.
     const groups = [];
     for (const group of [...chains.filter((c) => c.link.straight), ...[].concat(...chains.map((c) => c.slice(2, -1).map((n, k) => [c[k + 1], n])))].slice(0, 150))
-      if (columns(ranks, [...groups, group]).need <= card) groups.push(group);
+      if (columns(ranks, [...groups, group]).need <= card) $push(groups, group);
     const cols = columns(ranks, groups), { sorted } = cols, width = $max(card, cols.need);
     for (const b of sorted) b.high = width - b.half;
     for (let i = sorted.length - 1; i >= 0; i--) for (const [to, d] of sorted[i].after) sorted[i].high = $min(sorted[i].high, to.high - d);
@@ -1533,9 +1581,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     for (const c of chains) {
       const first = c[0], last = c[c.length - 1];
       for (let k = 1; k + 1 < c.length; k++) c[k].near.push(first, last);
-      first.near.push(c[1]);
-      last.near.push(c[c.length - 2]);
-      if (!c.link.up) first.kids.push(last);
+      $push(first.near, c[1]);
+      $push(last.near, c[c.length - 2]);
+      if (!c.link.up) $push(first.kids, last);
     }
     for (const n of nodes) if (n.id != null) n.pull = n.kids.length > 1 ? 4 : 1;
     const want = (n) => {
@@ -1574,7 +1622,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const low = box.x - box.w / 2 + 10, high = box.x + box.w / 2 - 10, step = $min(10, (high - low) / $max(1, mine.length - 1));
         // Nearest to the wished places, in order and apart (pool adjacent violators); a straight one hardly moves.
         const pools = [];
-        mine.forEach((m, i) => {
+        $each(mine, (m, i) => {
           const held = m.to >= low - 0.5 && m.to <= high + 0.5, pull = held ? 100 : 1;
           const at = held ? m.to : m.to > high ? $min(high, m.to - 15) : $max(low, m.to + 15);
           let [sum, all, size] = [(at - i * step) * pull, pull, 1];
@@ -1584,7 +1632,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             all += b;
             size += c;
           }
-          pools.push([sum, all, size]);
+          $push(pools, [sum, all, size]);
         });
         let i = 0;
         for (const [sum, all, size] of pools) for (let k = 0; k < size; k++, i++) mine[i].at = $max(low, $min(high - step * (mine.length - 1), sum / all)) + i * step;
@@ -1601,7 +1649,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
     // Then any stretch of a link moves over where that leaves it fewer turns, and none too small to read as one.
     const cost = (list) => list.slice(1).reduce((sum, x, k) => sum + ($abs(x - list[k]) < 0.5 ? 0 : $abs(x - list[k]) < 14 ? 9 : 1), 0);
-    for (let again = 0; again < 2; again++) chains.forEach((c, i) => {
+    for (let again = 0; again < 2; again++) $each(chains, (c, i) => {
       const list = xs[i], end = list.length - 1;
       for (let a = 0; a <= end; a++) for (let b = end; b >= a; b--)
         for (const x of [...list, c[0].x, c[end].x].flatMap((v) => [v, v - 15, v + 15])) {
@@ -1617,10 +1665,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const shown = nodes.filter((n) => n.id != null || n.link), ends = [].concat(...xs);
     const shift = (width - $min(...shown.map((n) => n.x - n.w / 2), ...ends.map((x) => x - 4)) - $max(...shown.map((n) => n.x + n.w / 2), ...ends.map((x) => x + 4))) / 2;
     for (const n of nodes) n.x += shift;
-    for (const list of xs) list.forEach((x, i) => (list[i] = x + shift));
+    for (const list of xs) $each(list, (x, i) => (list[i] = x + shift));
     // In each gap the sideways runs take their own height; the ones further along go higher, so they do not cross.
     const jogs = ranks.map(() => []);
-    chains.forEach((c, i) => {
+    $each(chains, (c, i) => {
       for (let k = 0; k + 1 < c.length; k++) {
         const r = ranks.findIndex((rank) => rank.includes(c[k])), a = xs[i][k], b = xs[i][k + 1];
         if ($abs(a - b) > 0.5) jogs[r].push({ i, k, a, b, lo: $min(a, b), hi: $max(a, b) });
@@ -1629,7 +1677,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     });
     const tracks = {};
     let y = 0;
-    ranks.forEach((rank, r) => {
+    $each(ranks, (rank, r) => {
       const h = $max(0, ...rank.map((n) => n.h));
       for (const n of rank) { n.y = y + (h - n.h) / 2; n.floor = y + h; n.top = y; }
       y += h;
@@ -1639,7 +1687,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       for (const j of jogs[r].sort((p, q) => (p.b > p.a ? 0 : 1) - (q.b > q.a ? 0 : 1) || (p.b > p.a ? q.a - p.a : p.a - q.a))) {
         j.track = $max(-1, ...done.filter((d) => j.lo < d.hi + 6 && d.lo < j.hi + 6).map((d) => d.track)) + 1;
         most = $max(most, j.track);
-        done.push(j);
+        $push(done, j);
       }
       // Where one run ends over the spot another starts from, it turns lower, so the two never lie on each other.
       for (let again = 0; again < done.length; again++) for (const j of done) for (const d of done)
@@ -1653,9 +1701,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const out = [[xs[i][0], c[0].y + c[0].h]];
       for (let k = 0; k + 1 < c.length; k++) {
         const at = tracks[i + "," + k];
-        if (at != null) out.push([xs[i][k], at], [xs[i][k + 1], at]);
+        if (at != null) $push(out, [xs[i][k], at], [xs[i][k + 1], at]);
       }
-      out.push([xs[i][xs[i].length - 1], c[c.length - 1].y]);
+      $push(out, [xs[i][xs[i].length - 1], c[c.length - 1].y]);
       return out;
     });
     return { points, height: y, width };
@@ -1665,7 +1713,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     let d = "M" + p[0][0] + " " + p[0][1];
     for (let i = 1; i + 1 < p.length; i++) {
       const toward = (q) => {
-        const dx = q[0] - p[i][0], dy = q[1] - p[i][1], long = Math.hypot(dx, dy), r = $min(7, long / 2);
+        const dx = q[0] - p[i][0], dy = q[1] - p[i][1], long = $Math.hypot(dx, dy), r = $min(7, long / 2);
         return long ? (p[i][0] + (dx / long) * r) + " " + (p[i][1] + (dy / long) * r) : p[i][0] + " " + p[i][1];
       };
       d += "L" + toward(p[i - 1]) + "Q" + p[i][0] + " " + p[i][1] + " " + toward(p[i + 1]);
@@ -1688,7 +1736,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       else if (c === '"' || c === "'") quote = c;
       else if (c === "(" || c === "[") depth++;
       else if (c === ")" || c === "]") depth--;
-      else if (c === "," && !depth) { out.push(""); continue; }
+      else if (c === "," && !depth) { $push(out, ""); continue; }
       out[out.length - 1] += c;
     }
     return out;
@@ -1696,7 +1744,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // html, body, :root and #apto-card mean the drawing's area here, and keep an id's weight.
   const inside = (selector, area) => {
     const own = area + ":not(#_)";
-    const text = selector.trim()
+    const text = $trim(selector)
       .replace(/^(?:(?:html|body|:root|#apto-card)(?!(?!::)[\w\-.#[:])(\s*[>+~]\s*|\s+|$))+/i, (all, join) => own + join)
       .replace(/#apto-card(?![\w-])/g, own);
     const at = text.search(/::|:(?:before|after|first-line|first-letter)\b/);
@@ -1710,7 +1758,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const done = new WeakSet();
     let count = 0;
     const areaOf = (box) => {
-      if (!box.dataset.apDraw) box.dataset.apDraw = String(++count);
+      if (!box.dataset.apDraw) box.dataset.apDraw = $String(++count);
       return '[data-ap-draw="' + box.dataset.apDraw + '"]';
     };
     const rules = (parent, area) => {
@@ -1739,7 +1787,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const run = (box, draw) => {
       areaOf(box);
       within(box);
-      const before = new Set($all(D, "style"));
+      const before = $set($all(D, "style"));
       try { draw(); } finally {
         for (const style of $all(D, "style")) {
           if (box.contains(style)) scope(style, box);
@@ -1757,10 +1805,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       for (let node = walk.nextNode(); node; node = walk.nextNode()) {
         if (node.parentElement.closest("code,pre,textarea,style,script")) continue;
         if (node.nodeValue.includes("[object Object]")) node.nodeValue = node.nodeValue.replaceAll("[object Object]", "");
-        if (/<\/?(svg|b|i|em|strong|sub|sup|br)\b/i.test(node.nodeValue) && !node.parentElement.closest("svg,mark,.ae-essay")) marked.push(node);
+        if (/<\/?(svg|b|i|em|strong|sub|sup|br)\b/i.test(node.nodeValue) && !node.parentElement.closest("svg,mark,.ae-essay")) $push(marked, node);
       }
       for (const node of marked) {
-        const holder = D.createElement("span");
+        const holder = $make("span");
         holder.innerHTML = fmt(node.nodeValue);
         node.replaceWith(...holder.childNodes);
       }
@@ -1770,13 +1818,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
 
   const rootNow = () => {
-    const root = D.getElementById("apto-card") || $add(D.body, D.createElement("div"));
+    const root = D.getElementById("apto-card") || $add(D.body, $make("div"));
     root.id = "apto-card";
     return root;
   };
 
   const render = (data) => {
-    if (drawn || !data || typeof data !== "object") return;
+    if (drawn || !data || !$obj(data)) return;
     if (!D.body) { $on(D, "DOMContentLoaded", () => render(data)); return; }
     drawn = true;
     clearInterval(waiting);
@@ -1825,7 +1873,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
         (dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>') +
         "</svg><span>" + (dark ? "Light" : "Dark") + "</span>";
-      themeWatchers.forEach((fn) => safe(fn, dark));
+      $each(themeWatchers, (fn) => safe(fn, dark));
     };
     const follow = () => {
       if (chosen) return;
@@ -1837,8 +1885,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     follow();
 
     // ---------- score and the one result line
-    const marks = [], collectors = [], ideas = new Set();
-    let done = false, finishButton = null, told = 0;
+    const marks = [], collectors = [];
+    let done = false, finishButton = null, told = 0, sig = null, about = clean(data.topic);
     const setProgress = (n) => { progress.style.transform = "scaleX(" + $max(0, $min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
       if (!finishButton) finishButton = button(bar, "", "", () => finish());
@@ -1851,14 +1899,37 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const quiet = () => setTimeout(() => {
       if (finishButton && !items.length && !collectors.length && [...top.querySelectorAll("button")].some((b) => /^\s*finish\b/i.test(b.textContent))) finishButton.hidden = true;
     });
-    const mark = (topic, ok, of) => {
+    // The kind of the answer and, after it, "h" when a hint was opened, for the result line's log.
+    const tagOf = (item) => {
+      if (!item) return "x";
+      const kind = item.kind === "steps" ? (list(item.list[item.at || 0].choices).length ? "c" : "s")
+        : item.kind === "one" || item.kind === "many" ? (item.choices.every((c) => /^(true|false)$/i.test(c)) ? "t" : "c")
+        : { typed: "s", mnemonic: "s", order: "o", match: "m" }[item.kind] || "x";
+      return kind + (item.hinted ? "h" : "");
+    };
+    // A half finished run of questions is kept with the chat, so closing it loses nothing.
+    const keepQuiz = () => {
+      const chat = W.openai;
+      // Nothing is kept before the questions are read.
+      if (sig === null || !chat || !chat.setWidgetState || done || !items.length || collectors.length) return;
+      chat.setWidgetState({ ...chat.widgetState, aptoQuiz: {
+        sig, at, told,
+        marks: marks.map(([topic, ok, of, tag]) => [topic, ok, of ? items.indexOf(of) : -1, tag]),
+        done: items.map((item) => (item.done ? 1 : 0)),
+        tried: items.map((item) => item.tried || 0),
+      } });
+    };
+    const mark = (topic, ok, of, unoffered) => {
       if (done) return -1;
       marks.push([topic, !!ok, of]);
-      if (!finishButton) offerFinish("Finish now");
-      else quiet();
+      marks[marks.length - 1].push(tagOf(current));
+      keepQuiz();
+      if (finishButton) quiet();
+      else if (!unoffered) offerFinish("Finish now");
       return marks.length - 1;
     };
 
+    const unsaid = (item) => item.pairs.length - Object.keys(item.tried || {}).length;
     const finish = () => {
       current = null;
       if (done) return;
@@ -1871,39 +1942,44 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         return;
       }
       done = true;
+      if (W.openai && W.openai.setWidgetState && !collectors.length) W.openai.setWidgetState({ ...W.openai.widgetState, aptoQuiz: null });
       const right = [], missed = [], blank = [];
       // A matching set among other kinds of question is one question, right only with every pair right; a card of
       // nothing but matching sets counts its pairs.
       const mixed_ = collectors.length || asked.some((item) => item.kind !== "match" && item.kind !== "mnemonic");
       const rest = asked.filter((item) => !item.done && !(item.kind === "look" && item.part));
-      const sets = new Map(), pairs = new Set(), units = [];
-      for (const [topic, ok, of] of all) {
-        const name = clean(topic) || clean(data.topic) || "item";
-        (ok === null ? blank : ok ? right : missed).push(name);
+      const sets = $map(), pairs = $set(), units = [];
+      // In the order answered: which list and place, the kind, and whether a hint was opened. A crossword word is "b".
+      const log = [];
+      for (const [topic, ok, of, tag] of all) {
+        const name = clean(topic) || about || "item";
+        const into = ok === null ? blank : ok ? right : missed;
+        $push(into, name);
+        if (ok !== null) $push(log, (ok ? "r" : "m") + into.length + (tag || "b"));
         if (of && mixed_) {
           pairs.add(name);
           sets.set(of, ok && sets.get(of) !== false);
-        } else units.push(ok);
+        } else $push(units, ok);
       }
       // What was not reached is in the total, and is never called missed. A set split over boards is one question.
-      const unreached = new Set(rest.map((item) => item.whole || item));
+      const unreached = $set(rest.map((item) => item.whole || item));
       for (const [of, ok] of sets) if (!ok || !unreached.has(of)) {
-        units.push(ok);
+        $push(units, ok);
         unreached.delete(of);
       }
       // A problem in steps counts each step not yet tried; the tried ones are answers already.
-      const left = mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? item.pairs.length : 1), 0) : rest.reduce((sum, item) => sum + item.pairs.length, 0);
+      const left = mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? unsaid(item) : 1), 0) : rest.reduce((sum, item) => sum + unsaid(item), 0);
       const unit = (!mixed_ ? (rest.every((item) => item.kind === "match") ? "pair" : "name") : rest.every((item) => item.kind === "flip") ? "card" : rest.every((item) => item.kind === "steps") ? "step" : rest.every((item) => item.kind === "mnemonic") ? "name" : "question") + (left > 1 ? "s" : "");
       const got = units.filter((ok) => ok).length, total = units.length + left;
       // Said only when the line lists another number of answers than the questions answered.
       const listed = right.length + missed.length;
       const extra = (left ? " | left: " + left : "") + (listed !== units.filter((ok) => ok !== null).length ? " | answers: " + listed : "");
       const score = got + "/" + total;
-      const stamp = (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      const stamp = ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
       const write = (most) => {
         const names = (all) => all.map((t) => t.slice(0, most).trim()).join("; ");
-        return "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (clean(data.topic) || "study") + " | " + score +
-          " | missed: " + names(missed) + " | right: " + names(right) + extra + " | attempt: " + stamp;
+        return "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (about || "study") + " | " + score +
+          " | missed: " + names(missed) + " | right: " + names(right) + extra + " | log: " + log.join(" ") + " | attempt: " + stamp;
       };
       // apto reads at most 8000 characters: a very long line shortens its names and keeps every one of them.
       let most = 80, line = write(most);
@@ -1916,14 +1992,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const box = el(main, "div", "in");
       el(box, "p", "meta", fmt(data.topic));
       el(box, "div", "score", got + " of " + total);
-      // An idea of the exam map, or a topic of steps, that was both missed and got right is one row, under Missed.
-      const half = new Set(missed.filter((t) => ideas.has(t) && right.includes(t)));
+      // A topic both missed and got right is one row, under Missed, with its count.
+      const half = $set(missed.filter((t) => right.includes(t)));
       for (const [name, names] of [["Missed", missed], ["Right", right.filter((t) => !half.has(t))], ["Left blank", blank], ["Not answered", left ? [left + " " + unit] : []]]) {
         if (!names.length) continue;
         el(box, "div", "lab", name);
         const rows = el(box, "div", "list");
         // A topic answered several times is one row with its count.
-        for (const t of new Set(names)) {
+        for (const t of $set(names)) {
           const n = names.filter((x) => x === t).length;
           const got_ = right.filter((x) => x === t).length;
           el(rows, "div", "", fmt(t) + (half.has(t) ? ' <span class="tag">' + got_ + " of " + (n + got_) + " right</span>" : n > 1 ? ' <span class="tag">' + n + " answers</span>" : pairs.has(t) ? ' <span class="tag">pair</span>' : ""));
@@ -1934,11 +2010,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const fail = () => {
         if (failed) return;
         failed = true;
-        note.textContent = "This could not be sent. Copy the line and paste it into the chat.";
+        $say(note, "This could not be sent. Copy the line and paste it into the chat.");
         const text = el(box, "p", "line", esc(line));
         const copy = button(actions, "Copy", "go", () => {
           W.getSelection().selectAllChildren(text);
-          if (D.execCommand("copy")) copy.textContent = "Copied";
+          if (D.execCommand("copy")) $say(copy, "Copied");
         });
       };
       // A map is not a dead end: back to it with its scores, to answer more.
@@ -1956,13 +2032,16 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         try {
           const sent = W.openai.sendFollowUpMessage({ prompt: line });
           if (sent && sent.catch) sent.catch(fail);
-          note.textContent = "Sent to the chat. If ChatGPT asks, press Send so apto keeps it.";
+          $say(note, "Sent to the chat. If ChatGPT asks, press Send so apto keeps it.");
         } catch (error) { fail(); }
       };
       send();
       // The student may have closed ChatGPT's Send box: the same line, same attempt, can go again.
-      if (!failed) button(actions, "Send again", "", send);
+      if (!failed) sent(actions, send);
     };
+
+    // After sending: said plainly, with a quiet way to do it once more.
+    const sent = (row, again) => { el(row, "span", "tag", "Sent"); button(row, "Send again", "quiet", again); };
 
     // ---------- free drawing
     const apiFor = (box) => {
@@ -1977,7 +2056,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         get dark() { return dark; },
         get colors() { const c = PALETTE[dark ? "dark" : "light"]; return { ...c, muted: c.mu, accent: c.acc }; },
         get width() { return box.clientWidth || root.clientWidth; },
-        onTheme: (fn) => { themeWatchers.push(fn); safe(fn, dark); },
+        onTheme: (fn) => { $push(themeWatchers, fn); safe(fn, dark); },
         // ChatGPT also reaches for api.camera and api.renderer, so what three() returns is on api too.
         three: (options) => stage(box, options || {}).then((out) => { $assign(api, out); return out; }),
         // The canvas itself, so it can be appended and drawn on like any other, with .canvas, .ctx and .onResize beside it.
@@ -2001,8 +2080,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           canvas.ctx = ctx;
           canvas.onResize = (fn) => {
             const again = () => { size(css.height); safe(fn, canvas); };
-            sizeWatchers.push(again);
-            themeWatchers.push(() => again());
+            $push(sizeWatchers, again);
+            $push(themeWatchers, () => again());
             safe(fn, canvas);
           };
           return canvas;
@@ -2028,19 +2107,19 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       hideObjects(box);
       fit(box);
       setTimeout(() => fit(box), 100);
-      sizeWatchers.push(() => fit(box));
+      $push(sizeWatchers, () => fit(box));
     };
     const own = data.graph ? null : drawing(data.draw ?? data.render ?? data.setup ?? data.visual);
     if (own) freeDraw(own, el(top, "div", "part draw"));
 
     // ---------- concept map, top to bottom
     const drawMap = (map, part, topics) => {
-      const nodes = new Map();
+      const nodes = $map();
       const add = (id, label, note, from) => nodes.set(id, { label, note, from: from || {}, out: [], layer: 0 });
       // Every box written is drawn: one without an id goes by its label, a second one with the same id gets its own.
       list(map && map.nodes).forEach((n) => {
         if (n == null) return;
-        const node = typeof n === "object" ? n : { id: n };
+        const node = $obj(n) ? n : { id: n };
         const label = str(node.label || node.id);
         let id = str(node.id != null ? node.id : label);
         if (!id) return;
@@ -2054,7 +2133,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const every = written.filter((e) => str(e.from) !== str(e.to));
       // Three or more cross links of one word into one box would be a bundle: one is drawn and the others are named in one
       // note. A link that is a box's only one is not a cross link, and stays.
-      const alike = new Map();
+      const alike = $map();
       for (const e of every) if (str(e.label)) {
         const key = str(e.to) + "\n" + $low(str(e.label));
         alike.set(key, (alike.get(key) || []).concat(e));
@@ -2063,10 +2142,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const spare = same_.filter((e) => every.some((o) => !same_.includes(o) && (str(o.from) === str(e.from) || str(o.to) === str(e.from))));
         return spare.length === same_.length ? spare.slice(1) : spare;
       }).filter((spare) => spare.length > 1);
-      const gone = new Set(folded.flat());
+      const gone = $set(folded.flat());
       const edges = every.filter((e) => !gone.has(e));
       // Depth first from the boxes nothing points to: a link back to a box still open closes a loop and is drawn upward.
-      const state = {}, up = new Set();
+      const state = {}, up = $set();
       const visit = (id) => {
         state[id] = 1;
         for (const e of edges) if (str(e.from) === id) {
@@ -2075,7 +2154,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
         state[id] = 2;
       };
-      const pointed = new Set(edges.map((e) => str(e.to)));
+      const pointed = $set(edges.map((e) => str(e.to)));
       const tops = [...nodes.keys()].filter((id) => !pointed.has(id));
       // The first box written is the main idea as a rule, so a loop is broken where it comes back to it.
       const first = nodes.keys().next().value;
@@ -2083,7 +2162,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // The main idea: the box the topic names; else the only start, the only end, or a start with clearly the most
       // under it. Else no box is marked.
       const under = (id, seen) => { for (const e of edges) if (!up.has(e) && str(e.from) === id && !seen.has(str(e.to))) under(str(e.to), seen.add(str(e.to))); return seen.size; };
-      const wordsOf = (text) => new Set(($low(str(text)).match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !/^(the|a|an|of|and|is|in|on|to|for|how|what)$/.test(w)).map((w) => w.replace(/(?<=..)s$/, "")));
+      const wordsOf = (text) => $set(($low(str(text)).match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !/^(the|a|an|of|and|is|in|on|to|for|how|what)$/.test(w)).map((w) => w.replace(/(?<=..)s$/, "")));
       // A box is named when it holds more than half the topic's words; of those, the closest match, if there is one.
       const named = (topic) => {
         const want = wordsOf(topic);
@@ -2096,7 +2175,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const joined = [...nodes.keys()].filter((id) => edges.some((e) => str(e.from) === id || str(e.to) === id));
       const free = (side) => joined.filter((id) => !edges.some((e) => !up.has(e) && str(e[side]) === id));
       const roots = free("to"), ends = free("from");
-      const [top, second] = roots.map((id) => [under(id, new Set()), id]).sort((a, b) => b[0] - a[0]);
+      const [top, second] = roots.map((id) => [under(id, $set()), id]).sort((a, b) => b[0] - a[0]);
       let main = topics.map(named).find((id) => id !== undefined) ??
         (roots.length === 1 ? roots[0] : ends.length === 1 ? ends[0] : top && second && top[0] > second[0] ? top[1] : undefined);
       // A study plan by day: a label and the boxes of that day. What cannot be read is left out.
@@ -2104,11 +2183,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // An exam map: it has a plan, or any box says how well it is known, what to know, where it is, or has a quiz.
       const exam = days.length > 0 || [...nodes.values()].some(({ from: n }) => str(n.level) || list(n.facts).length || str(n.where) || list(n.quiz).length);
       if (exam) for (const n of nodes.values()) {
-        const given = str(n.from.level).trim();
+        const given = $trim(str(n.from.level));
         // Only a level the profile has is shown as one; any other word is kept as text in the panel.
         n.level = LEVELS.find((l) => $low(l) === $low(given)) || "";
         n.other = n.level ? "" : given;
-        n.facts = list(n.from.facts).map(str).filter(Boolean);
+        n.facts = list(n.from.facts).map(str).filter($yes);
         n.where = str(n.from.where);
         const name = clean(n.label);
         n.quiz = list(n.from.quiz).length ? prepare({ items: list(n.from.quiz), seed: data.seed }) : [];
@@ -2119,7 +2198,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // out as columns of topics with their ideas under them; any further link is drawn around them.
       const starts = [...nodes.keys()].filter((id) => !edges.some((e) => str(e.to) === id));
       const start_ = starts.length ? starts[0] : nodes.keys().next().value;
-      const under_ = new Map([[start_, null]]);
+      const under_ = $map([[start_, null]]);
       for (let grew = true; grew; ) {
         grew = false;
         for (const e of edges) if (under_.has(str(e.from)) && !under_.has(str(e.to))) { under_.set(str(e.to), e); grew = true; }
@@ -2131,7 +2210,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const known = exam ? [...nodes.values()].filter((n) => n.level) : [];
       if (known.length) el(part, "p", "meta count", known.filter(isSolid).length + " of " + known.length + " solid");
       const holder = el(part, "div", exam ? "map exam" : "map");
-      const lines = D.createElementNS($SVG, "svg");
+      const lines = $shape("svg");
       $add(holder, lines);
       const at = {};
       const rest = el(part, "div", "meta");
@@ -2159,7 +2238,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       let linked = [];
       const bring = (id) => {
         $flip(holder, "near", !!id);
-        const near = new Set([id]);
+        const near = $set([id]);
         for (const d of linked) {
           const on = str(d.e.from) === id || str(d.e.to) === id;
           if (on) near.add(str(d.e.from)).add(str(d.e.to));
@@ -2169,7 +2248,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       };
       const openId = () => (open ? open.dataset.id : null);
       // The level is ChatGPT's and never changes here; what was answered in this card is said beside it.
-      const standing = (n) => [n.level, n.marks.length ? n.marks.filter((i) => marks[i][1]).length + " of " + n.marks.length + " right just now" : ""].filter(Boolean).join(" · ");
+      const standing = (n) => [n.level, n.marks.length ? n.marks.filter((i) => marks[i][1]).length + " of " + n.marks.length + " right just now" : ""].filter($yes).join(" · ");
       const label = (b, n) => {
         const line = exam && standing(n).replace(" · ", "<br>");
         b.innerHTML = fmt(n.label) + (line ? '<small class="lv">' + line + "</small>" : "");
@@ -2178,7 +2257,6 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const quiz = (id, n, b) => {
         const i = n.quiz.findIndex((item) => !item.done);
         if (i < 0) return close();
-        ideas.add(clean(n.label));
         const item = n.quiz[i];
         wipe(about);
         const box = el(about, "div", "in");
@@ -2186,12 +2264,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const own = el(el(about, "div", "bar"), "div", "act");
         const pictured = item.live || !!item.svg;
         if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
-        item.blocks.forEach((x) => showBlock(box, x));
+        $each(item.blocks, (x) => showBlock(box, x));
         const relabel = () => { label(b, n); laid = 0; connect(); };
         const settle = (ok) => {
           item.done = true;
           const at_ = mark(item.name, ok);
-          if (at_ >= 0) n.marks.push(at_);
+          if (at_ >= 0) $push(n.marks, at_);
           if (!asked.length && !collectors.length) offerFinish("Finish");
           relabel();
           return at_;
@@ -2209,7 +2287,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           // Every step is its own answer under the box's name.
           step: (step, ok) => {
             const at_2 = mark(item.name, ok);
-            if (at_2 >= 0) n.marks.push(at_2);
+            if (at_2 >= 0) $push(n.marks, at_2);
             if (!asked.length && !collectors.length) offerFinish("Finish");
             relabel();
           },
@@ -2296,7 +2374,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const side = tree && size >= 130 && topics_.every((id) => hung(id, 0).every(([box, d]) => least(at[box]) <= size - d * 16));
         // In one long list the indent gets smaller before a word would have to break.
         const step = side ? 16 : $max(6, $min(width < 300 ? 10 : 16, ...tops_.flatMap((id) => hung(id, 0)).filter(([, d]) => d).map(([box, d]) => $floor((width - least(at[box])) / d))));
-        const mine = {}, paths = new Map(), column = {};
+        const mine = {}, paths = $map(), column = {};
         const set = (id, x, y, w) => {
           const word = words[edges.indexOf(under_.get(id))];
           if (word) {
@@ -2330,7 +2408,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           for (const e of extra) if (words[edges.indexOf(e)]) words[edges.indexOf(e)].hidden = true;
         } else {
           const root = set(main, 0, 0, 0), bus = root.y + root.h + 14, middle = root.x + root.w / 2;
-          topics_.forEach((id, i) => {
+          $each(topics_, (id, i) => {
             height = $max(height, stack(id, i * (size + gap), bus + 16, size, i));
             const to = mine[id], x = to.x + to.w / 2;
             paths.set(under_.get(id), [[middle, root.y + root.h], [middle, bus], [x, bus], [x, to.y]]);
@@ -2338,10 +2416,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
         cross.innerHTML = side ? "" : extra.map((e) => "<p>" + fmt(nodes.get(str(e.from)).label) + ", " + (str(e.label) ? fmt(e.label) : "links to") + ": " + fmt(nodes.get(str(e.to)).label) + "</p>").join("");
         // Further links run down the free lanes and along under all the columns, each at its own height.
-        const tips = new Map();
+        const tips = $map();
         if (side && extra.length) {
           const floor = height, ends = {};
-          extra.forEach((e, n_) => {
+          $each(extra, (e, n_) => {
             const channel = floor + 18 + n_ * 24;
             const leg = (id) => {
               const b = mine[id], used = (ends[id] = (ends[id] || 0) + 1) - 1;
@@ -2373,7 +2451,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const p = paths.get(e);
           return "<g>" + (p ? '<path data-from="' + esc(str(e.from)) + '" data-to="' + esc(str(e.to)) + '" d="' + rounded(p) + '"/>' : "") + (tips.has(e) ? '<path class="tip" d="' + tips.get(e) + '"/>' : "") + "</g>";
         }).join("");
-        linked = edges.map((e, i) => ({ e, parts: [lines.children[i], words[i]].filter(Boolean) }));
+        linked = edges.map((e, i) => ({ e, parts: [lines.children[i], words[i]].filter($yes) }));
         bring(openId());
       };
       const connect = () => {
@@ -2404,13 +2482,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           columns_(width);
         };
         // A box is as wide as its longest word needs, so no word breaks.
-        const whole = new Map([...nodes.keys()].map((id) => [id, $min(width, least(at[id]))]));
+        const whole = $map([...nodes.keys()].map((id) => [id, $min(width, least(at[id]))]));
         for (const [id] of nodes) {
           at[id].style.maxWidth = $max(many, whole.get(id), 24 + 14 * (degree(id) - 1)) + "px";
           at[id].style.minWidth = $min(width, $max(narrow ? 72 : 96, 24 + 14 * (degree(id) - 1))) + "px";
         }
         for (const w of words) if (w) w.style.maxWidth = (narrow ? 100 : 112) + "px";
-        const measure = (node) => ({ w: Math.ceil(node.offsetWidth), h: Math.ceil(node.offsetHeight) });
+        const measure = (node) => ({ w: $Math.ceil(node.offsetWidth), h: $Math.ceil(node.offsetHeight) });
         const ids = [...nodes.keys()];
         const graph = layered(ids, links, (id) => measure(at[id]), (l) => measure(l.label), width);
         // A map with more lanes than the card is wide scrolls sideways; its words stay full size.
@@ -2435,10 +2513,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           return { e: edges[l.i] };
         });
         lines.innerHTML = svg;
-        linked.forEach((d, i) => (d.parts = [lines.children[i], words[i]].filter(Boolean)));
+        $each(linked, (d, i) => (d.parts = [lines.children[i], words[i]].filter($yes)));
         bring(openId());
       };
-      sizeWatchers.push(connect);
+      $push(sizeWatchers, connect);
       connect();
     };
     if (data.map) safe(drawMap, data.map, el(top, "div", "part"), [data.topic]);
@@ -2448,9 +2526,9 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const DASHES = [["acc", ""], ["ink", ""], ["mu", "8 5"], ["acc", "2 4"], ["ink", "12 4 2 4"]];
     // A formula is a function, a number, or text such as "100 - x^2 + d" using slider ids and Math names.
     const formula = (f, args) => {
-      if (typeof f === "function") return f;
-      if (typeof f === "number") return () => f;
-      const text = str(f).trim();
+      if ($isFn(f)) return f;
+      if ($isNum(f)) return () => f;
+      const text = $trim(str(f));
       if (!text) return null;
       try {
         if (/=>|^function\b/.test(text)) return new Function("return (" + text + "\n)")();
@@ -2462,11 +2540,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const valueOf = (fn, ...args) => {
       try { const y = fn(...args); return y !== null && y !== "" && $finite(+(y)) ? +(y) : NaN; } catch (error) { return NaN; }
     };
-    const short = (n) => String(+(n.toPrecision(4)));
+    const short = (n) => $String(+(n.toPrecision(4)));
     const ticks = (lo, hi, count) => {
-      const rough = (hi - lo) / count, size = 10 ** $floor(Math.log10(rough)), step = [1, 2, 2.5, 5, 10].map((m) => m * size).find((t) => t >= rough);
+      const rough = (hi - lo) / count, size = 10 ** $floor($Math.log10(rough)), step = [1, 2, 2.5, 5, 10].map((m) => m * size).find((t) => t >= rough);
       const out = [];
-      for (let t = Math.ceil(lo / step) * step; t <= hi + step / 1e6 && out.length < 20; t += step) out.push(+(t.toFixed(10)));
+      for (let t = $Math.ceil(lo / step) * step; t <= hi + step / 1e6 && out.length < 20; t += step) $push(out, +(t.toFixed(10)));
       return out;
     };
     const MEETING = /equilibri|intersect|\bcross(es|ing)?\b|\bmeet(s|ing)?\b|break[\s-]?even/i;
@@ -2475,12 +2553,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const ofSliders = (f) => {
       const fn = formula(f, ["v"]);
       if (!fn) return null;
-      const two = fn.length === 2, namesX = /^[^=>{]*\bx\b/.test(typeof f === "function" || /=>|function/.test(str(f)) ? String(fn) : "") || (!/=>|function/.test(String(f)) && /\bx\b/.test(str(f)));
+      const two = fn.length === 2, namesX = /^[^=>{]*\bx\b/.test($isFn(f) || /=>|function/.test(str(f)) ? $String(fn) : "") || (!/=>|function/.test($String(f)) && /\bx\b/.test(str(f)));
       return (v) => {
         let used = false, out, failed = false;
         const x = { valueOf: () => ((used = true), NaN), toString: () => ((used = true), "") };
         try { out = two ? fn(x, v) : fn(v); } catch (error) { failed = true; }
-        const bad = failed || (typeof out !== "string" && ![].concat(out).every((n) => n !== x && $finite(+(n))));
+        const bad = failed || (!$isText(out) && ![].concat(out).every((n) => n !== x && $finite(+(n))));
         return used || (bad && !two && namesX) || [].concat(out).includes(x) ? NEEDS_X : out;
       };
     };
@@ -2493,7 +2571,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         return { id: str(c.id), label: str(c.label) || str(c.id), unit: str(c.unit), min, max, value, step: +(c.step) > 0 ? +(c.step) : (max - min) / 100 };
       });
       const v = {};
-      sliders.forEach((c) => (v[c.id] = c.value));
+      $each(sliders, (c) => (v[c.id] = c.value));
       const lines = list(spec.lines).map((l) => ({ label: str(l && l.label), f: formula(l && l.f !== undefined ? l.f : l, ["x", "v"]) })).filter((l) => l.f);
       const range = list(spec.range).map(Number);
       const [x0, x1] = range[1] > range[0] ? range : [0, 10];
@@ -2503,7 +2581,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         const at = (pick) => Object.fromEntries(sliders.map((c, i) => [c.id, pick(c, i)]));
         const sets = [at((c) => c.value), at((c) => c.min), at((c) => c.max), ...sliders.flatMap((s, j) => [at((c, i) => (i === j ? c.min : c.value)), at((c, i) => (i === j ? c.max : c.value))])];
         const all = [];
-        for (const set of sets) for (const l of lines) for (let i = 0; i <= 100; i++) { const y = valueOf(l.f, x0 + ((x1 - x0) * i) / 100, set); if (!Number.isNaN(y)) all.push(y); }
+        for (const set of sets) for (const l of lines) for (let i = 0; i <= 100; i++) { const y = valueOf(l.f, x0 + ((x1 - x0) * i) / 100, set); if (!Number.isNaN(y)) $push(all, y); }
         all.sort((a, b) => a - b);
         const q = (p) => all[$round(p * (all.length - 1))] || 0;
         // A few huge values near a jump must not flatten everything else.
@@ -2522,8 +2600,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const legend = el(box, "div", "legend meta"), read = el(box, "div", "read");
       const points = list(spec.points).map((p) => ({ label: str(p && p.label), at: p && ($isList(p.at) ? () => p.at : ofSliders(p.at)) })).filter((p) => p.at);
       const values = list(spec.values).map((r) => ({ label: str(r && r.label), f: r && ofSliders(r.f) })).filter((r) => r.f);
-      const note = typeof spec.note === "function" ? ofSliders(spec.note) : () => spec.note;
-      const clip = "g" + Math.random().toString(36).slice(2);
+      const note = $isFn(spec.note) ? ofSliders(spec.note) : () => spec.note;
+      const clip = "g" + $Math.random().toString(36).slice(2);
       const render = () => {
         const width = plot.clientWidth;
         if (!width) return;
@@ -2542,7 +2620,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           let last = null;
           for (let i = 0; i <= n; i++) {
             const x = from + ((to - from) * i) / n, y = valueOf(f, x, v);
-            if (Number.isNaN(y)) { runs.push([]); last = null; continue; }
+            if (Number.isNaN(y)) { $push(runs, []); last = null; continue; }
             if (last && $abs(y - last[1]) > span / 4) {
               let [a, ya, b, yb] = [last[0], last[1], x, y];
               for (let k = 0; k < 20; k++) {
@@ -2550,7 +2628,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
                 if (Number.isNaN(ym)) { yb = Infinity; break; }
                 if ($abs(ym - ya) > $abs(yb - ym)) { b = m; yb = ym; } else { a = m; ya = ym; }
               }
-              if ($abs(yb - ya) > span / 4) runs.push([]);
+              if ($abs(yb - ya) > span / 4) $push(runs, []);
             }
             runs[runs.length - 1].push((last = [x, y]));
           }
@@ -2573,7 +2651,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
         const curves = traces.map((runs, i) => '<path class="ln" d="' + runs.map(path).join("") + '" ' + stroke(i, 2.25) + "/>").join("");
         const dots = [], says = [];
-        const pair = list(spec.cross).map((name) => lines.find((l) => l.label === str(name))).filter(Boolean);
+        const pair = list(spec.cross).map((name) => lines.find((l) => l.label === str(name))).filter($yes);
         if (spec.cross && pair.length === 2) {
           const gap = (x) => valueOf(pair[0].f, x, v) - valueOf(pair[1].f, x, v);
           const found = [];
@@ -2584,13 +2662,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
               let lo = a, hi = b;
               for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (gap(m) * da > 0) lo = m; else hi = m; }
               const x = hi, y = valueOf(pair[0].f, x, v);
-              if ($abs(gap(x)) < span / 50 && seen(x, y)) found.push([x, y]);
+              if ($abs(gap(x)) < span / 50 && seen(x, y)) $push(found, [x, y]);
             }
             a = b;
             da = db;
           }
-          for (const [x, y] of found) { dots.push({ x, y }); says.push(fmt(pair[0].label) + " meets " + fmt(pair[1].label) + " at " + fmt(xName) + " " + short($abs(x) < (x1 - x0) / 1e6 ? 0 : x) + ", " + fmt(yName) + " " + short($abs(y) < span / 1e6 ? 0 : y)); }
-          if (!found.length) says.push(fmt(pair[0].label) + " and " + fmt(pair[1].label) + " do not meet in this range");
+          for (const [x, y] of found) { $push(dots, { x, y }); $push(says, fmt(pair[0].label) + " meets " + fmt(pair[1].label) + " at " + fmt(xName) + " " + short($abs(x) < (x1 - x0) / 1e6 ? 0 : x) + ", " + fmt(yName) + " " + short($abs(y) < span / 1e6 ? 0 : y)); }
+          if (!found.length) $push(says, fmt(pair[0].label) + " and " + fmt(pair[1].label) + " do not meet in this range");
         }
         const crossed = dots.length;
         for (const p of points) {
@@ -2604,8 +2682,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           try { at = p.at(v); } catch (error) { /* left out below */ }
           if (at === NEEDS_X) continue;
           const x = +(at && at[0]), y = +(at && at[1]);
-          if (seen(x, y)) dots.push({ x, y, label: p.label });
-          else if (p.label) says.push(fmt(p.label) + ": outside the graph");
+          if (seen(x, y)) $push(dots, { x, y, label: p.label });
+          else if (p.label) $push(says, fmt(p.label) + ": outside the graph");
         }
         plot.innerHTML = '<svg width="' + width + '" height="' + height + '" role="img" aria-label="' + esc(yName + " against " + xName + ": " + lines.map((l) => l.label).join(", ")) + '">' +
           '<clipPath id="' + clip + '"><rect x="' + left + '" y="' + top + '" width="' + w + '" height="' + h + '"/></clipPath>' + grid +
@@ -2624,7 +2702,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             if (taken.some(hits) || (linked.some((pts, i) => clear > (i === own ? 1 : 0) && pts.some(([x, y]) => hits([x - 2, y - 2, x + 2, y + 2]))))) continue;
             tag.style.left = l + "px";
             tag.style.top = t + "px";
-            taken.push([l, t, l + tw, t + th]);
+            $push(taken, [l, t, l + tw, t + th]);
             return true;
           }
           tag.remove();
@@ -2632,15 +2710,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         };
         wipe(legend);
         const listed = (i, text) => el(legend, "p", "", '<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" ' + stroke(i, 2.25) + "/></svg> " + fmt(text));
-        for (const d of dots) if (d.label && !place(d.label, [[px(d.x), py(d.y), -1], [px(d.x), py(d.y), 1], [px(d.x) + 70, py(d.y), 0], [px(d.x) - 70, py(d.y), 0], [px(d.x) + 60, py(d.y), 1]])) says.push(fmt(d.label) + " at " + short(d.x) + ", " + short(d.y));
-        lines.forEach((l, i) => {
+        for (const d of dots) if (d.label && !place(d.label, [[px(d.x), py(d.y), -1], [px(d.x), py(d.y), 1], [px(d.x) + 70, py(d.y), 0], [px(d.x) - 70, py(d.y), 0], [px(d.x) + 60, py(d.y), 1]])) $push(says, fmt(d.label) + " at " + short(d.x) + ", " + short(d.y));
+        $each(lines, (l, i) => {
           const pts = linked[i];
           if (!l.label) return;
           const spots = [0.96, 0.84, 0.7, 0.56, 0.42, 0.28, 0.14, 0.03].flatMap((f) => { const p = pts[$round(f * (pts.length - 1))]; return p ? [[p[0], p[1], -1], [p[0], p[1], 1]] : []; });
           if (!place(l.label, spots, i)) listed(i, pts.length ? l.label : l.label + ": outside the graph");
         });
-        for (const r of values) { if (r.f(v) === NEEDS_X) continue; const y = valueOf(r.f, v); says.push(fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
-        safe(() => { const got = note(v), t = got === NEEDS_X ? "" : str(got); if (t) says.push(fmt(t)); });
+        for (const r of values) { if (r.f(v) === NEEDS_X) continue; const y = valueOf(r.f, v); $push(says, fmt(r.label) + ": " + (Number.isNaN(y) ? "no value" : short(y))); }
+        safe(() => { const got = note(v), t = got === NEEDS_X ? "" : str(got); if (t) $push(says, fmt(t)); });
         read.innerHTML = says.map((t) => "<p>" + t + "</p>").join("");
       };
       if (!lines.length || !lines.some((l) => { for (let i = 0; i <= 50; i++) if (!Number.isNaN(valueOf(l.f, x0 + ((x1 - x0) * i) / 50, v))) return true; return false; })) {
@@ -2657,13 +2735,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         input.step = c.step;
         input.value = c.value;
         $attr(input, $LABEL, c.label);
-        const show_ = () => (row.lastChild.textContent = short(v[c.id]) + (c.unit ? " " + c.unit : ""));
+        const show_ = () => ($say(row.lastChild, short(v[c.id]) + (c.unit ? " " + c.unit : "")));
         input.oninput = () => { v[c.id] = +(input.value); show_(); render(); };
         show_();
         return () => { input.value = c.value; v[c.id] = c.value; show_(); };
       });
-      if (inputs.length) button(box, "Reset", "", () => { inputs.forEach((reset) => reset()); render(); });
-      sizeWatchers.push(render);
+      if (inputs.length) button(box, "Reset", "", () => { $each(inputs, (reset) => reset()); render(); });
+      $push(sizeWatchers, render);
       render();
     };
 
@@ -2672,9 +2750,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // ---------- crossword
     if (data.unread) el(top, "p", "meta", data.unread + (data.unread > 1 ? " items" : " item") + " could not be read.");
     const items = prepare(data);
+    try { for (const c of JSON.stringify(data)) sig = (sig * 31 + c.charCodeAt(0)) | 0; } catch {}
     // A words item is a question of its own, though its words are scored one by one.
     const asked = items.filter((item) => item.kind !== "look" || item.words);
-    safe(nameItems, asked, str(data.topic));
+    // A card with no topic of its own takes its first item's, or the list's or essay's.
+    about ||= items.map((i) => clean(i.topic) || (i.kind === "mnemonic" ? clean(i.q) : "")).find($yes) || clean((data.grade || data.items?.[0]?.grade)?.question);
+    safe(nameItems, asked, about, items);
     const drawWords = (source, part, inline) => {
       const rows = readWords(source);
       if (!rows.length) return;
@@ -2730,7 +2811,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       }
       for (const w of grid_.placed) {
         const first = inputs[[w.r, w.c]].parentNode;
-        if (!$one(first, "small")) el(first, "small", "", String(w.n));
+        if (!$one(first, "small")) el(first, "small", "", $String(w.n));
         w.at = [...w.a].map((l, i) => inputs[[w.r + w.d * i, w.c + (1 - w.d) * i]]);
       }
       const clue = (w) => fmt(w.clue) + ' <span class="tag">(' + [...w.a].length + ")</span>";
@@ -2774,7 +2855,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         for (const i of $all(box, "input")) i.className = !i.value ? "" : i.value.normalize("NFC").toUpperCase() === i.dataset.a ? "ok" : "no";
       });
       // An unfinished word is never saved as missed, and still counts in the total.
-      collectors.push(() => all.map((w) => [w.topic, full(w) ? typed(w) === w.a : null]));
+      $push(collectors, () => all.map((w) => [w.topic, full(w) ? typed(w) === w.a : null]));
       offerFinish("Finish", inline || items.length ? "" : "go");
     };
     if (data.words) safe(drawWords, data, el(top, "div", "part"));
@@ -2803,32 +2884,34 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       input.spellcheck = false;
       $attr(input, $LABEL, label_);
       input.placeholder = label_;
-      const go = () => { if (input.value.trim()) check(input.value); };
+      const go = () => { if ($trim(input.value)) check(input.value); };
       button(row, "Check", "go", go);
       input.onkeydown = (e) => { if (e.key === "Enter") { $stop(e); go(); } };
       return { row, input };
     };
 
     // Learn the list, recall it with the letters, then from a blank list. A dropped name comes back until it is typed.
-    // Only the first blank list is scored, one name at a time.
+    // The first checked answer of each name is kept, with letters or without.
     const recall = (item, ui) => {
       const { box, act, onward } = ui, names = item.names, n = names.length;
       const at_ = el(box, "div", "mnem");
       let stage = "learn", queue = [], k = 0, first = {}, got = {}, shown = false, missed = false, msg = "", scored = false, finished = false;
-      const dropped = {};
+      const dropped = {}, kept_ = item.tried || (item.tried = {});
+      const checked = (i, ok) => { if (i in kept_) return; kept_[i] = ok; ui.said?.(i, ok); };
       const start = (next) => { stage = next; queue = names.map((x, i) => i); k = 0; first = {}; got = {}; shown = missed = false; msg = ""; draw(true); };
       const table = (cell, now) => {
-        const list_ = el(at_, "ol", "mn");
-        list_.style.gridTemplateRows = "repeat(" + Math.ceil(n / 2) + ",auto)";
-        names.forEach((x, i) => el(list_, "li", i === now ? "now" : "", "<b>" + cell(i)[0] + "</b><span>" + cell(i)[1] + "</span>"));
+        const list_ = el(at_, "ol", item.hints ? "mn words" : "mn");
+        list_.style.gridTemplateRows = "repeat(" + $Math.ceil(n / 2) + ",auto)";
+        $each(names, (x, i) => el(list_, "li", i === now ? "now" : "", "<b>" + cell(i)[0] + "</b><span>" + cell(i)[1] + "</span>"));
       };
       const lead = (i) => (item.letters ? esc(item.letters[i]) : i + 1);
       const full = (marked) => table((i) => [lead(i), fmt(names[i][0]) + (item.notes[i] ? " <small>" + fmt(item.notes[i]) + "</small>" : "") + (marked.includes(i) ? " <small>dropped</small>" : "")]);
       const tally = (d, how) => n - d.length + " of " + n + " first try, " + how;
       const advance = () => {
         const i = queue[k];
+        checked(i, !missed);
         if (!(i in first)) first[i] = true;
-        if (missed) { queue.push(i); delete got[i]; }
+        if (missed) { $push(queue, i); delete got[i]; }
         k++;
         shown = missed = false;
         if (k < queue.length) return;
@@ -2838,7 +2921,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         stage = blank ? "end" : "mid";
         if (blank && !scored) {
           scored = true;
-          ui.pairs(names.map((x, j) => first[j]));
+          ui.pairs(names.map((x, j) => kept_[j]));
           finished = true;
         }
       };
@@ -2869,7 +2952,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const cur = queue[k], letters = stage === "letters";
           meta(letters ? "With letters" : "Blank list");
           el(at_, "p", "say", esc(msg || "Type number " + (cur + 1) + " from memory.")).setAttribute("role", "status");
-          meta("Now number " + (cur + 1) + (k >= n ? ", one you dropped" : " of " + n) + (letters ? ", starts with " + lead(cur) : ""));
+          meta("Now number " + (cur + 1) + (k >= n ? ", one you dropped" : " of " + n) + (letters ? (item.hints ? ", the word is " : ", starts with ") + lead(cur) : ""));
           const line = askLine(at_, "Type the name", (typed) => {
             const how = recalled(names, cur, typed);
             if (how === "exact" || how === "close") {
@@ -2879,12 +2962,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
             } else {
               first[cur] = false;
               missed = true;
+              checked(cur, false);
               msg = (how === "other" ? "That one belongs elsewhere in the list." : "Not that one.") + " Try again. It comes back at the end.";
             }
             draw(true);
           });
           button(line.row, shown ? "Carry on" : "Show it", "", () => {
-            if (shown) { msg = ""; advance(); } else { shown = missed = true; first[cur] = false; msg = "Read it, then carry on. It comes back at the end."; }
+            if (shown) { msg = ""; advance(); } else { shown = missed = true; first[cur] = false; checked(cur, false); msg = "Read it, then carry on. It comes back at the end."; }
             draw(true);
           });
           table((i) => [letters ? lead(i) : i + 1, i === cur ? (shown ? fmt(names[i][0]) + " <small>shown</small>" : "<em>your turn</em>") : got[i] ? fmt(names[i][0]) : ""], cur);
@@ -2899,14 +2983,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     // One step at a time: the first try at each step is the answer apto keeps.
     const work = (item, ui) => {
       const { box, onward, settle } = ui, n = item.list.length;
-      item.given.forEach((g) => el(box, "p", "meta", fmt(g)));
+      $each(item.given, (g) => el(box, "p", "meta", fmt(g)));
       const at_ = el(box, "div", "work");
-      let k = 0, msg = "", hinted = false, typed_ = "", wrong = 0;
+      let k = item.tried || 0, msg = "", hinted = false, typed_ = "", wrong = 0;
       const value = (step) => {
         const choices = list(step.choices).map(textOf);
         return choices.length ? choices[indexOf(choices, step.answer)] : str(flat(step.answer != null ? step.answer : step.accept)[0]) + (step.unit ? " " + str(step.unit) : "");
       };
-      const on = () => { k++; wrong = 0; hinted = false; msg = typed_ = ""; };
+      const on = () => { k++; wrong = 0; hinted = item.hinted = false; msg = typed_ = ""; };
       const check = (given, focus) => {
         const step = item.list[k], says = stepSays(step, given);
         typed_ = str(given);
@@ -2941,7 +3025,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         let line, row;
         if (choices.length) {
           row = el(now, "div", "ask");
-          choices.forEach((c, j) => button(row, fmt(c), "", () => check(j, true)));
+          $each(choices, (c, j) => button(row, fmt(c), "", () => check(j, true)));
         } else {
           line = askLine(now, step.unit ? "Number, in " + str(step.unit) : "Your answer", (v) => check(v, true));
           line.input.value = typed_;
@@ -2949,7 +3033,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
         // After two wrong tries the step can be filled in; the first try was already counted as missed.
         if (wrong >= 2) button(row, "Show me", "", () => { on(); draw(true); });
-        if (step.hint && !hinted) button(row, "Hint", "", () => { typed_ = line ? line.input.value : ""; hinted = true; draw(true); });
+        if (step.hint && !hinted) button(row, "Hint", "", () => { typed_ = line ? line.input.value : ""; hinted = item.hinted = true; draw(true); });
         if (msg) el(now, "p", "say", fmt(msg)).setAttribute("role", "status");
         if (hinted) el(now, "p", "hint", "Hint: " + fmt(step.hint));
         if (focus && line) quietFocus(line.input);
@@ -2967,7 +3051,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       };
       const hint = () => {
         if (!item.hint) return;
-        const b = button(act, "Hint", "", () => { b.remove(); el(box, "p", "hint in", fmt(item.hint)); });
+        const b = button(act, "Hint", "", () => { b.remove(); item.hinted = true; el(box, "p", "hint in", fmt(item.hint)); });
       };
 
       if (item.kind === "look") {
@@ -2977,7 +3061,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         let told = false;
         const tell = () => { if (!told) explain(""); told = true; };
         const picks = item.choices.map((choice, i) => button(choices, '<span class="key">' + letter(i) + '</span><span class="tx">' + fmt(choice) + "</span>", "opt"));
-        picks.forEach((b) => { b.onclick = () => { picks.forEach((o) => $attr(o, $PRESSED, String(o === b))); tell(); }; });
+        $each(picks, (b) => { b.onclick = () => { $each(picks, (o) => $attr(o, $PRESSED, $String(o === b))); tell(); }; });
         if (!choices) tell();
         keys = { pick: (n) => picks[n], enter: null };
         if (!item.words) ui.seen();
@@ -3017,7 +3101,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (item.unit) el(row, "span", "tag", fmt(item.unit));
         let answered = false;
         const check = button(act, "Check", "go", () => {
-          if (answered || !input.value.trim()) return;
+          if (answered || !$trim(input.value)) return;
           answered = true;
           const ok = typedRight(input.value, item);
           input.readOnly = true;
@@ -3033,6 +3117,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
               mine.remove();
               el(box, "p", "hint in", "Counted as right.");
               ui.corrected();
+              keepQuiz();
             });
           }
         });
@@ -3074,7 +3159,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
               while (row.nextElementSibling && m.clientY > middle(row.nextElementSibling)) shift(row, 1);
             };
             const drop = () => {
-              row.classList.remove("drag");
+              $drop(row, "drag");
               D.removeEventListener("pointermove", move);
               D.removeEventListener("pointerup", drop);
               D.removeEventListener("pointercancel", drop);
@@ -3116,13 +3201,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           if (answered || link.includes(-1)) return;
           answered = true;
           const oks = item.pairs.map((p, i) => item.mixed[link[i]] === p[1]);
-          oks.forEach((ok, i) => {
+          $each(oks, (ok, i) => {
             A[i].classList.add(ok ? "ok" : "no");
             B[link[i]].classList.add(ok ? "ok" : "no");
             el(A[i], "span", "tag", ok ? "Correct" : "Goes with: " + fmt(item.pairs[i][1]));
           });
           wipe(act);
-          explain(oks.every(Boolean) ? "Right." : oks.filter(Boolean).length + " of " + oks.length + " right.");
+          explain(oks.every(Boolean) ? "Right." : oks.filter($yes).length + " of " + oks.length + " right.");
           ui.pairs(oks);
           onward();
           keys = { pick: () => null };
@@ -3130,13 +3215,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         check.disabled = true;
         const paint_ = () => {
           [...A, ...B].forEach((b) => { $all(b, ".tag").forEach((t) => t.remove()); $attr(b, $PRESSED, "false"); });
-          link.forEach((to, i) => { if (to >= 0) for (const b of [A[i], B[to]]) { el(b, "span", "tag", String(i + 1)); $attr(b, $PRESSED, "true"); } });
+          $each(link, (to, i) => { if (to >= 0) for (const b of [A[i], B[to]]) { el(b, "span", "tag", $String(i + 1)); $attr(b, $PRESSED, "true"); } });
           if (chosen_ >= 0) A[chosen_].classList.add("sel");
-          A.forEach((b, i) => $flip(b, "sel", i === chosen_));
+          $each(A, (b, i) => $flip(b, "sel", i === chosen_));
           check.disabled = link.includes(-1);
         };
-        A.forEach((b, i) => { b.onclick = () => { if (answered) return; chosen_ = i; link[i] = -1; paint_(); }; });
-        B.forEach((b, j) => {
+        $each(A, (b, i) => { b.onclick = () => { if (answered) return; chosen_ = i; link[i] = -1; paint_(); }; });
+        $each(B, (b, j) => {
           b.onclick = () => {
             if (answered || chosen_ < 0) return;
             const had = link.indexOf(j);
@@ -3151,7 +3236,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         return;
       }
 
-      const many = item.kind === "many", picked = new Set();
+      const many = item.kind === "many", picked = $set();
       let answered = false;
       if (many) el(box, "p", "meta", "Choose every answer that applies.");
       const options = el(box, "div", "opts");
@@ -3160,7 +3245,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (answered) return;
         answered = true;
         const ok = picked.size === item.right.length && item.right.every((i) => picked.has(i));
-        buttons.forEach((b, i) => {
+        $each(buttons, (b, i) => {
           const is = item.right.includes(i), mine = picked.has(i);
           b.removeAttribute($PRESSED);
           $attr(b, "aria-disabled", "true");
@@ -3178,13 +3263,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         onward();
         keys = { pick: () => null };
       };
-      buttons.forEach((b, i) => {
+      $each(buttons, (b, i) => {
         if (many) $attr(b, $PRESSED, "false");
         b.onclick = () => {
           if (answered) return;
           if (!many) { picked.add(i); grade(); return; }
           if (picked.has(i)) picked.delete(i); else picked.add(i);
-          $attr(b, $PRESSED, String(picked.has(i)));
+          $attr(b, $PRESSED, $String(picked.has(i)));
         };
       });
       const check = many ? button(act, "Check", "go", () => { if (picked.size) grade(); }) : null;
@@ -3193,6 +3278,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
 
     const show = (moved) => {
+      keepQuiz();
       const item = items[at], last = at === items.length - 1;
       setProgress(at / items.length);
       progressBox.style.visibility = item.essay ? "hidden" : "";
@@ -3206,10 +3292,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const count = !asked.includes(item) ? "" : (asked.indexOf(item) + 1) + " of " + asked.length;
       // A words item may be named after one of its words; the heading must not give it away.
       const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
-      const meta = [fmt(heading), count].filter(Boolean).join(" · ");
+      const meta = [fmt(heading), count].filter($yes).join(" · ");
       if (meta) el(box, "p", "meta", meta);
       if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
-      item.blocks.forEach((b) => showBlock(box, b));
+      $each(item.blocks, (b) => showBlock(box, b));
       const next = () => { at++; if (at < items.length) show(true); else finish(); };
       const onward = () => {
         // Nothing was asked and nothing was marked, so there is nothing to finish.
@@ -3231,10 +3317,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         pairs: (oks) => {
           setProgress((at + 1) / items.length);
           item.done = true;
-          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok, item.kind === "match" ? item.whole || item : undefined));
+          // A memory list marked each name as it was first checked.
+          if (item.kind === "match") $each(oks, (ok, i) => mark(clean(item.pairs[i][0]), ok, item.whole || item));
+          else if (!finishButton) offerFinish("Finish now");
         },
+        // No Finish appears in the middle of a list; one already there now sends this answer too.
+        said: (i, ok) => { mark(clean(item.pairs[i][0]), ok, undefined, true); },
         corrected: () => {},
-        step: (step, ok) => { const t = clean(step.topic) || item.name; ideas.add(t); mark(t, ok); },
+        step: (step, ok) => { const t = idea(step.topic) || item.name; mark(t, ok); },
       }, moved);
     };
 
@@ -3251,8 +3341,28 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (b) { $stop(e); b.click(); }
     });
 
-    if (items.length) safe(show, false);
+    // Reopened half way: the answers given are put back and the card goes on at the first question not answered.
+    const kept = W.openai?.widgetState?.aptoQuiz;
+    if (items.length && !collectors.length && kept && kept.sig === sig && kept.marks.length) {
+      marks.push(...kept.marks.map(([topic, ok, of, tag]) => [topic, ok, items[of], tag]));
+      told = kept.told;
+      $each(items, (item, i) => { item.done = !!kept.done[i]; item.tried = kept.tried[i] || item.tried; });
+      for (at = kept.at; at < items.length && items[at].done;) at++;
+      offerFinish("Finish now");
+    }
+    if (at && at >= items.length) {
+      setProgress(1);
+      el(main, "p", "note", "All answered.");
+      offerFinish("Finish", "go");
+    } else if (items.length) safe(show, false);
     else if (!top.textContent && !$one(top, "svg,canvas,input,button")) el(main, "p", "note", "This card arrived without anything to show. Ask for it again.");
+    // Nothing to answer means no Finish, so this is how the card gets saved. The Workspace's copy is already saved.
+    const chat = W.openai;
+    if (chat?.sendFollowUpMessage && !chat.aptoMark && (items.length || data.map || data.graph || data.draw) && (data.map || (!data.words && items.every((i) => i.kind === "look" && !i.words)))) {
+      const row = el(root, "div", "bar");
+      const save = () => chat.sendFollowUpMessage({ prompt: "Save this card to apto exactly as it is, every word the same: " + (about || "study") });
+      const first = button(row, "Save to apto", "", () => { save(); first.remove(); sent(row, save); });
+    }
     // The line keeps its space when there is nothing to count, so the header never sits on the content.
     if (!asked.length && !collectors.length && items.length < 2) $cls(progressBox, "off");
 
@@ -3260,7 +3370,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const resized = () => {
       if (root.clientWidth === width) return;
       width = root.clientWidth;
-      sizeWatchers.forEach((fn) => safe(fn));
+      $each(sizeWatchers, (fn) => safe(fn));
     };
     if (W.ResizeObserver) new ResizeObserver(resized).observe(root);
     else $on(W, "resize", resized);
@@ -3300,7 +3410,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (resumes) templates.pop();
         kind = "str";
         end = quoted(i, resumes ? "`" : c);
-        if (end < 0) { templates.push(depth); end = -end; }
+        if (end < 0) { $push(templates, depth); end = -end; }
       } else if (c === "/" && (!last || /[(,=:[!&|?{};+\-*%<>~^]/.test(last) || /\breturn\s*$/.test(text.slice($max(0, i - 8), i)))) {
         let j = i + 1, set = false;
         for (; j < text.length && text[j] !== "\n"; j++) {
@@ -3312,7 +3422,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (text[j] === "/") { kind = "str"; end = j + 1; }
       } else if (CLOSER[c]) { kind = "open"; depth++; }
       else if (c === ")" || c === "]" || c === "}") { kind = "close"; depth--; }
-      out.push({ kind, c, i, end });
+      $push(out, { kind, c, i, end });
       last = kind === "str" ? '"' : c;
       i = end;
     }
@@ -3325,11 +3435,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     while (missing.length < 40) {
       try {
         const data = new Function((missing.length ? "var " + missing.join() + ";" : "") + "return (" + text + "\n)")();
-        return data && typeof data === "object" ? data : null;
+        return data && $obj(data) ? data : null;
       } catch (error) {
         const name = error && error.name === "ReferenceError" && (/^([\p{L}_$][\p{L}\p{N}_$]*) is not defined/u.exec(error.message) || /variable: ([\p{L}_$][\p{L}\p{N}_$]*)/u.exec(error.message));
         if (!name || missing.includes(name[1])) return null;
-        missing.push(name[1]);
+        $push(missing, name[1]);
       }
     }
     return null;
@@ -3344,10 +3454,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const open = [], edits = [];
     for (let k = 0; k < end; k++) {
       const x = all[k], next = all[k + 1];
-      if (x.kind === "open") open.push(CLOSER[x.c]);
+      if (x.kind === "open") $push(open, CLOSER[x.c]);
       else if (x.kind === "close") { if (open.pop() !== x.c) return ""; }
-      else if (x.kind === "str" && (x.c === '"' || x.c === "'")) edits.push([x.i, x.end, body.slice(x.i, x.end).replace(/\r?\n/g, "\\n")]);
-      if (x.c === "}" && next && next.c === "{" && open[open.length - 1] === "]") edits.push([x.end, x.end, ","]);
+      else if (x.kind === "str" && (x.c === '"' || x.c === "'")) $push(edits, [x.i, x.end, body.slice(x.i, x.end).replace(/\r?\n/g, "\\n")]);
+      if (x.c === "}" && next && next.c === "{" && open[open.length - 1] === "]") $push(edits, [x.end, x.end, ","]);
     }
     // More than two closing marks missing means the list was cut off, not mistyped.
     if (!end || open.length - all.slice(end).filter((x) => x.kind === "close").length > 2) return "";
@@ -3373,7 +3483,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // The card's own opening brace is not an item.
       if (item && (item.items || item.questions || item.cards)) continue;
       if (first < 0 && from > text.indexOf("{")) first = from;
-      if (item) { items.push(item); starts.lastIndex = from + end; }
+      if (item) { $push(items, item); starts.lastIndex = from + end; }
       else if (from > text.indexOf("{")) unread++;
     }
     const head = first < 0 ? "" : text.slice(0, first), data = { items, unread };
@@ -3385,7 +3495,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
   const written = () => {
     const node = $one(D, 'script[type="text/apto"]');
-    return node ? node.textContent.trim() : "";
+    return node ? $trim(node.textContent) : "";
   };
   const say = (text) => {
     if (drawn) return;
