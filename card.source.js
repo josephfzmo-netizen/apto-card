@@ -945,7 +945,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     return Array.from({ length: count }, (_, n) => {
       const pairs = item.pairs.slice(Math.round(n * size), Math.round((n + 1) * size));
       const rest = n ? { draw: null, map: null, words: null, graph: null, live: false } : {};
-      return { ...item, ...rest, q: item.q + " (" + (n + 1) + " of " + count + ")", pairs, mixed: mixed(pairs.map((p) => p[1]), random) };
+      return { ...item, ...rest, whole: item, q: item.q + " (" + (n + 1) + " of " + count + ")", pairs, mixed: mixed(pairs.map((p) => p[1]), random) };
     });
   };
 
@@ -1514,9 +1514,9 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
     const quiet = () => setTimeout(() => {
       if (finishButton && !items.length && !collectors.length && [...top.querySelectorAll("button")].some((b) => /^\s*finish\b/i.test(b.textContent))) finishButton.hidden = true;
     });
-    const mark = (topic, ok) => {
+    const mark = (topic, ok, of) => {
       if (done) return -1;
-      marks.push([topic, !!ok]);
+      marks.push([topic, !!ok, of]);
       if (!finishButton) offerFinish("Finish now");
       else quiet();
       return marks.length - 1;
@@ -1533,13 +1533,37 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       }
       done = true;
       const right = [], missed = [], blank = [];
-      for (const [topic, ok] of all) (ok === null ? blank : ok ? right : missed).push(clean(topic) || clean(data.topic) || "item");
-      const score = right.length + "/" + all.length;
+      // A matching set among other kinds of question is one question, right only with every pair right; a card of
+      // nothing but matching sets counts its pairs.
+      const mixed_ = collectors.length || asked.some((item) => item.kind !== "match");
+      const rest = asked.filter((item) => !item.done && !(item.kind === "look" && item.part));
+      const sets = new Map(), pairs = new Set(), units = [];
+      for (const [topic, ok, of] of all) {
+        const name = clean(topic) || clean(data.topic) || "item";
+        (ok === null ? blank : ok ? right : missed).push(name);
+        if (of && mixed_) {
+          pairs.add(name);
+          sets.set(of, ok && sets.get(of) !== false);
+        } else units.push(ok);
+      }
+      // What was not reached is in the total, and is never called missed. A set split over boards is one question.
+      const unreached = new Set(rest.map((item) => item.whole || item));
+      for (const [of, ok] of sets) if (!ok || !unreached.has(of)) {
+        units.push(ok);
+        unreached.delete(of);
+      }
+      const left = mixed_ ? unreached.size : rest.reduce((sum, item) => sum + item.pairs.length, 0);
+      const unit = (!mixed_ ? "pair" : rest.every((item) => item.kind === "flip") ? "card" : "question") + (left > 1 ? "s" : "");
+      const got = units.filter((ok) => ok).length, total = units.length + left;
+      // Said only when the line lists another number of answers than the questions answered.
+      const listed = right.length + missed.length;
+      const extra = (left ? " | left: " + left : "") + (listed !== units.filter((ok) => ok !== null).length ? " | answers: " + listed : "");
+      const score = got + "/" + total;
       const stamp = (Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
       const write = (most) => {
         const names = (all) => all.map((t) => t.slice(0, most).trim()).join("; ");
         return "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (clean(data.topic) || "study") + " | " + score +
-          " | missed: " + names(missed) + " | right: " + names(right) + " | attempt: " + stamp;
+          " | missed: " + names(missed) + " | right: " + names(right) + extra + " | attempt: " + stamp;
       };
       // apto reads at most 8000 characters: a very long line shortens its names and keeps every one of them.
       let most = 80, line = write(most);
@@ -1550,15 +1574,15 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
       setProgress(1);
       const box = el(main, "div", "in");
       el(box, "p", "meta", fmt(data.topic));
-      el(box, "div", "score", right.length + " of " + all.length);
-      for (const [name, names] of [["Missed", missed], ["Right", right], ["Left blank", blank]]) {
+      el(box, "div", "score", got + " of " + total);
+      for (const [name, names] of [["Missed", missed], ["Right", right], ["Left blank", blank], ["Not answered", left ? [left + " " + unit] : []]]) {
         if (!names.length) continue;
         el(box, "div", "lab", name);
         const rows = el(box, "div", "list");
         // A topic answered several times is one row with its count.
         for (const t of new Set(names)) {
           const n = names.filter((x) => x === t).length;
-          el(rows, "div", "", fmt(t) + (n > 1 ? ' <span class="tag">' + n + " answers</span>" : ""));
+          el(rows, "div", "", fmt(t) + (n > 1 ? ' <span class="tag">' + n + " answers</span>" : pairs.has(t) ? ' <span class="tag">pair</span>' : ""));
         }
       }
       const note = el(box, "p", "note"), actions = el(box, "div", "bar");
@@ -2176,6 +2200,7 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
         b.focus({ preventScroll: true });
       };
       const settle = (ok) => {
+        item.done = true;
         setProgress((at + 1) / items.length);
         return mark(item.name, ok);
       };
@@ -2337,7 +2362,8 @@ div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--
           act.innerHTML = "";
           explain(oks.every(Boolean) ? "Right." : oks.filter(Boolean).length + " of " + oks.length + " right.");
           setProgress((at + 1) / items.length);
-          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok));
+          item.done = true;
+          oks.forEach((ok, i) => mark(clean(item.pairs[i][0]), ok, item.whole || item));
           onward();
           keys = { pick: () => null };
         });
