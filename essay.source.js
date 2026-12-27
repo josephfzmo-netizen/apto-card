@@ -13,8 +13,8 @@
 .ae .ae-h{font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.015em;margin:0 0 14px}\
 .ae .ae-h3{font-size:15px;line-height:22px;font-weight:600;margin:2px 0 6px}\
 .ae .ae-p{margin:8px 0}\
-.ae .ae-note{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:14px 0 0}\
-.ae .ae-miss{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:4px 0 0}\
+.ae .ae-note,.ae .ae-miss{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:14px 0 0}\
+.ae .ae-miss{margin-top:4px}\
 .ae .ae-lab{display:block;font-size:13px;line-height:18px;color:var(--ap-mu);margin:20px 0 8px}\
 .ae .ae-btn{cursor:pointer;background:transparent;border:1px solid var(--ap-line);border-radius:999px;min-height:44px;padding:8px 18px;font-weight:500;font-size:14.5px;line-height:20px;color:var(--ap-ink)}\
 .ae .ae-btn:disabled{cursor:default;color:var(--ap-mu);background:var(--ap-track);border-color:var(--ap-track)}\
@@ -22,8 +22,9 @@
 .ae .ae-lnk{border:0;border-radius:10px;color:var(--ap-acc);padding:8px}\
 .ae .ae-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}\
 .ae .ae-between{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}\
-.ae .ae-box{border:1px solid var(--ap-line);border-radius:16px;padding:14px 16px;margin-top:14px}\
-.ae .ae-list{border:1px solid var(--ap-line);border-radius:16px;overflow:hidden}\
+.ae .ae-box,.ae .ae-list{border:1px solid var(--ap-line);border-radius:16px}\
+.ae .ae-box{padding:14px 16px;margin-top:14px}\
+.ae .ae-list{overflow:hidden}\
 .ae .ae-item{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--ap-line);border-radius:0;padding:12px 16px;font-weight:400;font-size:15px;line-height:22px;min-height:44px;transform:none}\
 .ae .ae-item:first-child{border-top:0}\
 .ae .ae-item:focus-visible{outline-offset:-2px}\
@@ -212,27 +213,30 @@
     const lines = [], loose = [];
     list(g.lines).forEach((raw, i) => {
       if (!isObject(raw)) return void (str(raw) && loose.push(str(raw)));
-      const points = Number(raw.points), now = checks(raw.checks), old = checks(before[i]);
-      // ChatGPT writes 0 for a line that earned nothing: a marked line, not a missing one.
-      const zero = points === 0 && str(raw.points) !== "";
+      // "2 pts" and "0/2" are read too. A 0 is a marked line, not a missing one.
+      const [a, b] = str(raw.points).split("/").map(parseFloat), now = checks(raw.checks), old = checks(before[i]);
+      const zero = a === 0, points = a > 0 ? b || a : 0;
       lines.push({
-        raw, zero, points: points > 0 ? points : 0, name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
+        raw, zero, points, of: [b, raw.of, raw.max, raw.outOf, raw.worth].map(parseFloat).find($yes), name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
         got: zero ? 0 : score(now, points), then: zero && before[i] !== undefined ? 0 : score(old, points), checks: now,
       });
     });
-    // A 0 point line is 0 of 0 unless ChatGPT said what it is worth: a worth is never guessed.
-    for (const l of lines) if (l.zero) l.points = Number(l.raw.of || l.raw.max || l.raw.outOf || l.raw.worth) || 0;
+    // A 0 point line counts with the maximum ChatGPT said, else the one all the other lines use; with neither there is no total, never a kinder one.
+    const w = lines.map((l) => l.points).filter($yes), one = w.every((x) => x === w[0]) && w[0];
+    let gap;
+    for (const l of lines) if (l.zero && !(l.points = l.of || one)) gap = 1;
     const marked = lines.filter((l) => l.got !== null);
     const total = (from, key) => round(from.reduce((sum, l) => sum + l[key], 0));
-    if (marked.length) {
+    const why = gap ? "No total: 0 points, no maximum." : marked.length ? "" : "No line could be marked, so there is no total.";
+    if (!why) {
       const worth = total(marked, "points");
       const both = before.length > 0 && marked.every((l) => l.then !== null);
       root.append(
-        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, "of " + worth)),
-        p("ae-p", "Estimate. Your teacher decides."));
-    } else root.append(p("ae-p", "No line could be marked, so there is no total."), p("ae-note", "Estimate. Your teacher decides."));
+        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, "of " + worth)));
+    } else root.append(p("ae-p", why));
+    root.append(p("ae-p", "Estimate. Your teacher decides."));
     const left = lines.length - marked.length;
-    if (marked.length && left) root.append(p("ae-note", left + (left === 1 ? " line was" : " lines were") + " not checked, so " + (left === 1 ? "it is" : "they are") + " left out of the total."));
+    if (!why && left) root.append(p("ae-note", left + (left === 1 ? " line was" : " lines were") + " not checked, so " + (left === 1 ? "it is" : "they are") + " left out of the total."));
     if (!before.length && g.before !== undefined) root.append(...extras({ before: g.before }, []));
 
     const showing = h("span", { class: "ae-lab", id: "ae-showing" }, "Your essay");

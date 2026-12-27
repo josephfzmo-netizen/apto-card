@@ -1093,6 +1093,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const hinted = rows.every(([[name], note]) => said.includes(letters_(name)) && note.split(/\s+/).length < 5 && letters_(note)[0] === letters_(name)[0] && letters_(note) !== letters_(name));
     const hints = hinted ? rows.map((row) => row[0][0]) : null;
     if (hinted) rows.forEach((row) => { row.splice(0, 2, row[1].split("|"), ""); });
+    // Initials sent as the names ("C", with "Carbohydrates: sugars" beside it): the word is the name, and the letter still counts.
+    for (const [all, note] of rows) {
+      const full = /^\p{L}$/u.test(all[0]) && /^\p{L}{3,}(?: \p{L}+){0,2}?(?=\s*(?:[:=(,\u2013\u2014-]|$))/u.exec(str(note))?.[0];
+      if (full && $low(full[0]) === $low(all[0])) all.unshift(full);
+    }
     // "Name = what it does" and "Name: what it does" are recalled by the name, and "High specific heat" by the words
     // after the adjective when no other row has them.
     const heads = rows.map(([[first]]) => /^([^=:]*[a-z]{3}[^=:]*?)(\s+=|:)\s/i.exec(first)?.[1] || first);
@@ -1121,12 +1126,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const art = (w, inner, h) => '<svg ' + (h ? 'width="' + w + '" height="' + h + '" style="display:block" ' : "") + 'viewBox="0 0 ' + w + " " + (h || 130) + '" fill="none" stroke="currentColor" stroke-width="1.5">' + inner + "</svg>";
   const label = (x, y, t) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">' + esc(t) + "</text>";
   // Whether a supplied circuit is wrong: it names none of the resistors, or a bare wire joins the two plates of its battery.
-  const shorted = (source, ohms) => {
-    const body = new DOMParser().parseFromString(str(source), "text/html").body, said = body.textContent;
-    if (!ohms.some((r) => new RegExp("(?<![\\d.])" + r.replace(".", "\\.") + "(?![\\d.])").test(said)) && !/R[1-9]/.test(said)) return true;
+  const shorted = (source, ohms, asked, series) => {
+    const body = new DOMParser().parseFromString(str(source), "text/html").body, said = [...$all(body, "text,title")].map((e) => e.textContent).join(" ");
+    if (!ohms.some((r) => new RegExp("(?<![\\d.])" + r.replace(".", "\\.") + "(?![\\d.])").test(said)) && !/R[1-9]/.test(said)) return 1;
     if ($all(body, "[transform]").length) return false;
-    let seg = [];
-    const parts = [], xs = [0], ys = [0], add = (a, b, c, d) => { xs.push(a, c); ys.push(b, d); if (a === c || b === d) $push(seg, [$min(a, c), $min(b, d), $max(a, c), $max(b, d)]); };
+    let seg = [], skew;
+    const parts = [], xs = [0], ys = [0], add = (a, b, c, d) => { xs.push(a, c); ys.push(b, d); skew ||= a !== c && b !== d; if (a === c || b === d) $push(seg, [$min(a, c), $min(b, d), $max(a, c), $max(b, d)]); };
     const num = (e, n) => +e.getAttribute(n) || 0;
     for (const e of $all(body, "line")) add(num(e, "x1"), num(e, "y1"), num(e, "x2"), num(e, "y2"));
     for (const e of $all(body, "polyline,polygon")) {
@@ -1135,7 +1140,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     }
     for (const e of $all(body, "path")) {
       const d = e.getAttribute("d") || "";
-      if (/[cqsta]/i.test(d)) continue;
+      if (/[cqsta]/i.test(d)) { skew = 1; continue; }
       let x = 0, y = 0, at = [0, 0], cmd = "";
       const t = d.match(/[a-z]|-?(\d+\.?\d*|\.\d+)/gi) || [];
       for (let i = 0; i < t.length; ) {
@@ -1164,7 +1169,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return [before, after].filter((x) => x[k + 2] - x[k] > 0.5);
     });
     const group = seg.map((_, i) => i), root = (i) => (group[i] === i ? i : (group[i] = root(group[i])));
-    const touch = (a, b) => a[0] <= b[2] + 1.5 && b[0] <= a[2] + 1.5 && a[1] <= b[3] + 1.5 && b[1] <= a[3] + 1.5;
+    const touch = (a, b, n = 1.5) => a[0] <= b[2] + n && b[0] <= a[2] + n && a[1] <= b[3] + n && b[1] <= a[3] + n;
     // The battery: two short parallel plates of different length, one over the other.
     const plate = (a, b) => [0, 1].some((k) => {
       const o = 1 - k, one = a[k + 2] - a[k], two = b[k + 2] - b[k], gap = $abs(a[o] - b[o]);
@@ -1172,14 +1177,35 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     });
     const pairs_ = [];
     for (let i = 0; i < seg.length; i++) for (let j = 0; j < i; j++) { if (plate(seg[i], seg[j])) $push(pairs_, [i, j]); else if (touch(seg[i], seg[j])) group[root(i)] = root(j); }
-    return pairs_.some(([i, j]) => root(i) === root(j));
+    if (!pairs_.length) return false;
+    if (series && pairs_.length > 1) return false; // two cells read as more pairs than there are: nothing certain
+    if (pairs_.some(([i, j]) => root(i) === root(j))) return 1;
+    // A gap is certain only in a drawing of straight wires and one box per resistor. A switch, a meter or another shape is not a gap.
+    if (skew || pairs_.length > 1 || parts.length !== ohms.length || $all(body, "circle,ellipse,use,image").length || /switch|meter|fuse|bulb|lamp|capacitor|open/i.test(asked)) return false;
+    // In series the way from one plate to the other runs through the boxes; in parallel every box spans it.
+    if (series) for (const p of parts) seg.flatMap((q, i) => (touch(q, p, 4) ? [i] : [])).forEach((i, _, all) => { group[root(i)] = root(all[0]); });
+    if (series) return !pairs_.some(([i, j]) => root(i) === root(j)) && 2;
+    const wired = parts.map((p) => $set(seg.flatMap((q, i) => (touch(q, p, 4) ? [root(i)] : [])))).filter((g) => g.size);
+    return wired.length > 0 && !pairs_.some(([i, j]) => wired.filter((g) => g.has(root(i)) && g.has(root(j))).length >= ohms.length) && 2;
   };
   const picture = (text, raw, drawn, asked) => {
     const ohms = [...asked.matchAll(/(\d+(?:\.\d+)?)[ -]*(?:\u03a9|ohm)/gi)].map((m) => m[1]);
-    if (ohms.length > 1 && ohms.length < 5 && /parallel/i.test(asked) && (!raw.svg || /resist|circuit/i.test(asked)) && !/series/i.test(asked)) {
-      // ChatGPT's own drawing stays unless it is plainly not this circuit.
-      if (raw.draw || raw.svg && !shorted(raw.svg, ohms)) return "";
+    // A gap is redrawn only when every resistor is named in one plain list, all in series or all in parallel; a mixed circuit would come out as a different one.
+    const one = "\\d+(?:\\.\\d+)?[ -]*(?:\u03a9|ohms?)(?: resistors?)?", many = one + "(?:(?:, *| and |, and )(?:an? |another )?" + one + ")+";
+    const plain = (way) => {
+      const m = new RegExp(many + ",? (?:are |is )?(?:(?:connected|wired|placed|arranged) )?in " + way + "|" + way + "(?: resistors?)?(?: of|:) (?:an? )?" + many + "|" + one + " (?:is )?(?:(?:connected|wired) )?in " + way + " with (?:an? )?" + one + "(?!(?:,| and))|" + way + " circuit (?:has|with|contains)(?:(?!\\u03a9|ohm)[^.;])*?resistors(?: of|:)? " + many, "i").exec(asked.replace(/\bR\d\s*=\s*|[()]/g, ""));
+      return m && m[0].match(/\u03a9|ohm/gi).length === ohms.length && !/branch/i.test(asked);
+    };
+    const series = !/parallel/i.test(asked) && plain("series");
+    // A short, or no drawing at all, keeps 1.1.8's wording rule.
+    const old = /parallel/i.test(asked) && !/series/i.test(asked), sure = series ? raw.svg : !/series/i.test(asked) && plain("parallel");
+    if (ohms.length > 1 && ohms.length < 5 && (old || sure) && (!raw.svg || /resist|circuit/i.test(asked))) {
+      // ChatGPT's own drawing stays unless it is certainly broken: 1 is a short, 2 a gap.
+      const broken = raw.svg && shorted(raw.svg, ohms, asked, series);
+      if (raw.draw || raw.svg && !(broken === 1 ? old : broken === 2 && sure)) return "";
       const volts = /(\d+(?:\.\d+)?) *V\b/.exec(asked), end = 40 + 80 * ohms.length;
+      if (series) return art(end + 60, '<path d="M40 55V20H' + end + 'V110H40V75M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery")) +
+        ohms.map((r, i) => { const x = 80 + 80 * i; return '<rect x="' + x + '" y="12" width="40" height="16" fill="var(--bg,#fff)"/>' + label(x + 20, 46, r + " \u03a9"); }).join(""));
       // The battery sits in the left side; the top and bottom wires meet only through the resistors.
       return art(end + 60, '<path d="M40 55V20H' + end + 'M40 75V110H' + end + 'M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery")) +
         ohms.map((r, i) => { const x = 120 + 80 * i; return '<path d="M' + x + ' 20V45M' + x + ' 85V110"/><rect x="' + (x - 8) + '" y="45" width="16" height="40"/>' + label(x + 32, 69, r + " \u03a9"); }).join(""));
@@ -1289,7 +1315,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const phrase = (a) => new RegExp("(?<![\\p{L}\\p{N}])" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\p{L}\\p{N}])", "giu");
   // The same words with every unanswered answer as "?". What the question itself says stays.
   const masker = (item, shown) => {
-    const asked = [item.q, ...(item.given || []), ...item.blocks.map((b) => str(b.value))].map(unmark).join(" ").toLowerCase();
+    const told = [item.q, ...(item.given || []), ...item.blocks.map((b) => str(b.value))].map(unmark), asked = told.join(" ").toLowerCase();
     const given = (asked.match(NUMBERS) || []).map(numberIn);
     const numbers = [], words = [];
     for (const s of secretsOf(item)) {
@@ -1301,10 +1327,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         else if ($trim(a).length > 1 && !phrase($trim(a)).test(asked)) $push(words, phrase($trim(a)));
       }
     }
+    // In a circuit, a current the question did not state is one the student is still to work out.
+    const AMPS = /(\d+(?:[.,]\d+)?)(\s*(m?)(?:A|amps?|amperes?))(?![\p{L}\p{N}])/gu, flow = (m) => +m[1].replace(",", ".") / (m[3] ? 1000 : 1);
+    // A current is hidden only while it is the answer of a step still to do; every other one is part of the question.
+    const due = item.kind === "steps" && !item.done ? secretsOf(item).flatMap((s, i) => [...(str(s.answers[0]) + " " + str(item.list[(item.at || 0) + i].unit)).matchAll(AMPS)].map(flow)) : [];
     const hit = (x) => x != null && !given.includes(x) && numbers.some(([want, slack]) => want != null && $abs(x - want) <= slack + $abs(want) * 0.001);
     return (text) => {
       let out = numbers.length ? text.replace(NUMBERS, (t) => (hit(numberIn(t.replace(/,/g, ""))) ? "?" : t)) : text;
       for (const w of words) out = out.replace(w, "?");
+      if (due.length) out = out.replace(AMPS, (...m) => (due.includes(flow(m)) ? "?" + m[2] : m[0]));
       return out;
     };
   };
@@ -1426,7 +1457,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // A problem is never named after its drawing.
   const idea = (s) => (/\b(diagram|drawing|figure|picture|illustration|sketch)$/i.test($trim(str(s))) ? "" : clean(s));
   // "Example" names nothing: the column of the card's table that holds the answer does.
-  const generic = (s) => /^(examples?|memory (trick|aid|tip|list)|real[- ]?life( example)?|what (they|both) share|similarities|(key )?differences)[.:!]?$/i.test($trim(str(s)));
+  const generic = (s) => /^(((one|an|a|worked) )?examples?|check (your|my) understanding|quick check|try it( yourself)?|your turn|memory (trick|aid|tip|list)|real[- ]?life( example)?|what (they|both) share|similarities|(key )?differences)[.:!]?$/i.test($trim(str(s)));
   const columnOf = (item, tables) => {
     const answers = (item.right ? item.right.map((i) => item.choices[i]) : item.accept || []).map((a) => letters_(a)).filter($yes);
     for (const [head, ...rows] of tables) for (const row of rows) {
@@ -2040,12 +2071,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         return $each(value, (v, i) => walk(v, String(i + 1), depth + 1));
       }
       say(depth, label + ":");
-      for (const [k, v] of $pairs(value)) if (!/^(draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, depth + 1);
+      for (const [k, v] of $pairs(value)) if (!/^(draw|render|setup|visual|svg)$/i.test(k) && !(noTotal && /^(total|score)$/i.test(k))) walk(v, k, depth + 1);
     };
     const map = data.map && $obj(data.map) ? data.map : null;
     const first = list(data.items)[0] || data;
     const mark = /([\d.]+) of ([\d.]+)$/.exec(shown || "");
-    const kind = first.grade || data.grade ? "graded essay" : str(data.activity) || (map ? (list(map.days).length ? "study plan" : "concept map") : first.essay ? "essay helper" : data.graph ? "graph" : "study card");
+    // With no total on the card, the message carries none of ChatGPT's own either.
+    const noTotal = !mark && (first.grade || data.grade);
+    const kind = first.grade || data.grade ? "graded essay" : str(data.activity).replace(/_/g, " ") || (map ? (list(map.days).length ? "study plan" : "concept map") : first.essay ? "essay helper" : data.graph ? "graph" : "study card");
     for (const [k, v] of $pairs(data)) if (!/^(activity|topic|map|seed|keepOrder|saved|lecture|lectureId|draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, 0);
     if (map) {
       for (const n of list(map.nodes).filter($yes)) {
@@ -2057,12 +2090,12 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       for (const [k, v] of $pairs(map)) if (!/^(nodes|edges|days)$/.test(k)) walk(v, k, 0);
     }
     if (!out.length) return "";
-    const lecture = str(data.lecture || data.lectureId);
+    const lecture = str(data.lecture || data.lectureId || flat(data.lectureIds || data.sourceIds)[0]), course = str(data.classId || data.class);
     // Half points are doubled, so the record keeps the same share in whole numbers.
     const twice = mark && (mark[1] % 1 || mark[2] % 1) ? 2 : 1;
-    const record = mark ? "\nScore: " + mark[1] + " of " + mark[2] + "\nThen record it once with save_study_result, in whole numbers for the record only: activity essay grade, topic " + (about || "essay") + ", score " + $round(mark[1] * twice) + ", total " + $round(mark[2] * twice) + ", attempt essay-" + (id >>> 0).toString(36) + "." : "";
-    return "Save this card to apto with save_study_output, kind study_card. The whole card is below: copy every line word for word and do not rebuild it from memory.\n" +
-      "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture: " + lecture : "") + "\n" + out.join("\n") + record;
+    const record = mark ? "\nScore: " + mark[1] + " of " + mark[2] + "\nThen record it once with save_study_result. " + (twice > 1 ? "The card shows the student " + mark[1] + " of " + mark[2] + "; so it is stored in half points, whole numbers for the record only" : "In whole numbers for the record only") + ": activity essay grade, topic " + (about || "essay") + ", score " + $round(mark[1] * twice) + ", total " + $round(mark[2] * twice) + ", attempt essay" + (twice > 1 ? "half-" : "-") + (id >>> 0).toString(36) + "." : "";
+    return "Please save this card to my apto with save_study_output, kind study_card. The whole card is below, to be kept line for line as written.\n" +
+      "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture (sourceIds): " + lecture : "") + (course ? "\nClass (classId): " + course : "") + "\n" + out.join("\n") + record;
   };
 
   const render = (data) => {
@@ -2221,7 +2254,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         // A name never reads as one of the message's own sentences: an unseen mark breaks the words the reader looks for.
         const plainly = (t) => t.replace(/;/g, ",").replace(/(?=I got \d|Missed:|Right:|Question kinds|Run number|not answered|answers are listed)/g, "\u2060");
         const names = (all) => all.map((t) => plainly(t.slice(0, most).trim())).join("; ");
-        const activity = clean(data.activity) || "quiz";
+        const activity = (clean(data.activity) || "quiz").replace(/_/g, " ");
         return "Please save my finished " + activity + " to apto. I got " + got + " of " + total + " right. Topic: " + plainly(about || "study") + "." +
           (missed.length ? " Missed: " + names(missed) + "." : "") + (right.length ? " Right: " + names(right) + "." : "") +
           (left ? " " + left + " not answered." : "") + (listed !== units.filter((ok) => ok !== null).length ? " " + listed + " answers are listed." : "") +
