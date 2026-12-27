@@ -1363,7 +1363,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     if ($isList(v)) return v.map((x) => added(x, own));
     if (!v || !$obj(v)) return isMark("", v) ? "" : v;
     return Object.fromEntries($pairs(v).filter(([k, x]) => own.includes(k) || !isMark(k, x)).map(([k, x]) => [k,
-      k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
+      k === "lines" ? added(x, ["name", "got", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
   };
   // A 0 point line's maximum where it is written and nowhere else: its own field, or a plain form ending its name or points ("0/2", "0 of 2 points",
   // "(2 points)"), or the grade's stated total when it is the one line without. It is handed to the essay grader as the line's "of". Free text is never read.

@@ -199,6 +199,9 @@
     return i < 0 ? null : [a.at[i], a.at[i + q.length - 1] + 1];
   };
 
+  const row = (...kids) => h("div", { class: "ae-row" }, kids);
+  const nums = (v) => str(v).split("/").map(parseFloat);
+  const pts = (n) => n + (n === 1 ? " point" : " points");
   const grade = (el, data, api) => {
     const g = isObject(data) && isObject(data.grade) ? data.grade : data;
     const root = shell(el);
@@ -213,19 +216,19 @@
     const lines = [], loose = [];
     list(g.lines).forEach((raw, i) => {
       if (!isObject(raw)) return void (str(raw) && loose.push(str(raw)));
-      // "2 pts" and "0/2" are read too. A 0 is a marked line, not a missing one.
-      const [a, b] = str(raw.points).split("/").map(parseFloat), now = checks(raw.checks), old = checks(before[i]);
-      const zero = a === 0, points = a > 0 ? b || a : 0;
-      lines.push({
-        raw, zero, points, of: [raw.of].map(parseFloat).find($yes), name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
-        got: zero ? 0 : score(now, points), then: zero && before[i] !== undefined ? 0 : score(old, points), checks: now,
-      });
+      // Two numbers make a mark: got and max ("1/2" is both). "points" is the maximum; alone, only a 0 is a mark. Words are never numbers.
+      const [a, b] = nums(raw.points), [g1, g2] = nums(raw.got);
+      const own = g1 >= 0 ? g1 : b >= 0 ? a : null, zero = own === null && a === 0;
+      const points = [raw.max, g2, b, a, raw.of].map(parseFloat).find((n) => n > 0) || 0;
+      const got = own !== null ? (own <= points ? own : null) : zero ? 0 : score(checks(raw.checks), points);
+      const was = before[i], then = typeof was === "number" ? (was <= points ? was : null) : zero && was !== undefined ? 0 : score(checks(was), points);
+      lines.push({ raw, zero, own, points, name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix), got, then });
     });
-    // A 0 point line counts only with a maximum of its own (the card puts a written one in "of"). Never one taken from the other lines.
-    const gap = lines.filter((l) => l.zero && !(l.points = l.of));
+    // A mark without a maximum holds the total back. A maximum is never taken from the other lines.
+    const gap = lines.filter((l) => !l.points && (l.zero || l.own !== null));
     const marked = lines.filter((l) => l.got !== null);
     const total = (from, key) => round(from.reduce((sum, l) => sum + l[key], 0));
-    const why = gap[0] ? (gap[1] ? gap.length + " lines have" : "One line has") + " no maximum, so there is no total: " + gap.map((l) => l.name).join("; ") + ", 0 points" + (gap[1] ? " each." : ".") : marked.length ? "" : "No line could be marked, so there is no total.";
+    const why = gap[0] ? (gap[1] ? gap.length + " lines have" : "One line has") + " no maximum, so there is no total: " + gap.map((l) => l.name).join("; ") + (gap.some((l) => l.own) ? "." : ", 0 points" + (gap[1] ? " each." : ".")) : marked.length ? "" : "No line could be marked, so there is no total.";
     if (!why) {
       const worth = total(marked, "points");
       const both = before.length > 0 && marked.every((l) => l.then !== null);
@@ -235,6 +238,13 @@
     root.append(p("ae-p", "Estimate. Your teacher decides."));
     const left = lines.length - marked.length;
     if (!why && left) root.append(p("ae-note", left + (left === 1 ? " line was" : " lines were") + " not checked, so " + (left === 1 ? "it is" : "they are") + " left out of the total."));
+    // What is missing is asked for, in one press.
+    const ask = (label, text) => {
+      const at = h("div");
+      return [row(btn("ae-go", label, () => send(api, text, at))), at];
+    };
+    const need = lines.filter((l) => l.got === null || !l.points).map((l) => l.name + ": " + (l.points ? "got" : l.own === null && !l.zero ? "got and max" : "max"));
+    if (need[0]) root.append(...ask("Ask for the marks", "Grade my essay in apto again: same lines, got and max numbers on each. Missing: " + need.join("; ") + "."));
     if (!before.length && g.before !== undefined) root.append(...extras({ before: g.before }, []));
 
     const showing = h("span", { class: "ae-lab", id: "ae-showing" }, "Your essay");
@@ -268,13 +278,13 @@
     if (fixes.length) root.append(h("span", { class: "ae-lab" }, "Fix these first"), h("div", { class: "ae-list" }, fixes.map((l, n) => {
       const gain = round(l.points - l.got);
       return item(l, "f" + n, h("span", { class: "ae-fix" }, h("b", null, String(n + 1)),
-        h("span", null, h("span", null, l.fix || l.name), h("span", { class: "ae-worth" }, (l.fix ? l.name + ", " : "") + gain + (gain === 1 ? " point" : " points") + " to gain"))));
+        h("span", null, h("span", null, l.fix || l.name), h("span", { class: "ae-worth" }, (l.fix ? l.name + ", " : "") + pts(gain) + " to gain"))));
     })));
     if (lines.length) {
       root.append(h("span", { class: "ae-lab" }, essay ? "Why this mark. Tap a line to see your words." : "Why this mark"));
       root.append(h("div", { class: "ae-list ae-lines" }, lines.map((l, i) => {
-        const of = l.got === null ? "Not checked" + (l.points ? ", " + l.points + " points" : "")
-          : !l.points ? "0 points"
+        const of = !l.points && (l.zero || l.own !== null) ? pts(l.own || 0)
+          : l.got === null ? "Not checked" + (l.points ? ", " + pts(l.points) : "")
           : l.then === null ? l.got + " of " + l.points
           : l.then === l.got ? l.got + " of " + l.points + ", no change" : "Then " + l.then + ", now " + l.got + " of " + l.points;
         return item(l, "l" + i, [
@@ -283,7 +293,7 @@
           l.quote && h("span", { class: "ae-said" }, "“" + l.quote.replace(/^["“]+|["”]+$/g, "") + "”"),
           // A fix outside the three above is still said.
           l.fix && !fixes.includes(l) && h("span", { class: "ae-worth" }, l.fix),
-          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
+          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "got", "score", "why", "quote", "fix", "of", "max", "outOf", "worth"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
           l.got === null && str(l.raw.points) && !l.points && h("span", { class: "ae-worth" }, "points: " + str(l.raw.points)),
         ]);
       })));
@@ -297,10 +307,7 @@
       root.append(h("div", { class: "ae-between" }, showing, top), box, missing);
     }
     if (!lines.length) return;
-    const holder = h("div");
-    const old = lines.map((l) => l.checks || [0, 0, 0, 0]);
-    root.append(h("div", { class: "ae-row" }, btn("ae-go", "Grade again", () =>
-      send(api, "Grade the newest version of my essay in apto by the same rubric, with these old checks as before: " + JSON.stringify(old), holder))), holder);
+    root.append(...ask("Grade again", "Grade the newest version of my essay in apto by the same rubric, got and max on every line, old marks as before: " + JSON.stringify(lines.map((l) => l.got))));
   };
 
   // ================================================================ the helper
@@ -468,7 +475,7 @@
         !isObject(raw) && p("ae-p", str(raw)),
         extras(raw, ["question", "asks", "map", "points", "other", "words", "subject", "kind"]),
         isObject(raw) && isObject(raw.map) && extras(raw.map, ["nodes", "edges"]),
-        h("div", { class: "ae-row" }, btn("", "Go to the map", () => go(1))),
+        row(btn("", "Go to the map", () => go(1))),
       ];
     };
 
@@ -563,7 +570,7 @@
           p("ae-p", b.ask || "How does this help answer the question?"),
           extras(b.raw, KNOWN_BOX.concat("link")),
           h("label", { class: "ae-label" }, h("span", null, "Your words"), words),
-          h("div", { class: "ae-row" }, done, btn("", "Close", () => { V.open = null; fill(); drawPanel(); }))));
+          row(done, btn("", "Close", () => { V.open = null; fill(); drawPanel(); }))));
         grow(words);
         quietFocus(words);
         panel.scrollIntoView({ block: "nearest" });
@@ -583,7 +590,7 @@
           return h("label", { class: "ae-label" }, h("span", null, label), input);
         }),
         h("div", { class: "ae-box" }, p("ae-meta", "Your answer, made only of your words"), sentence),
-        h("div", { class: "ae-row" }, btn("", "See the outline", () => go(3))),
+        row(btn("", "See the outline", () => go(3))),
       ];
     };
 
@@ -611,7 +618,7 @@
         p("ae-meta", "Your words, in essay order"),
         h("div", { class: "ae-list" }, rows),
         E.words > 0 && h("div", { class: "ae-total" }, h("span", null, "Total"), h("span", null, E.words + " words")),
-        h("div", { class: "ae-row" }, btn("ae-go", "Ask ChatGPT to check my plan", () => send(api, plan(), holder)), btn("", "Start writing", () => go(4))),
+        row(btn("ae-go", "Ask ChatGPT to check my plan", () => send(api, plan(), holder)), btn("", "Start writing", () => go(4))),
         holder,
       ];
     };
@@ -660,7 +667,7 @@
           help.textContent = "";
         }, { disabled: true });
         rewrite.oninput = () => { grow(rewrite); swap.disabled = !$trim(rewrite.value); };
-        show(p("ae-meta", "Your sentence"), p("ae-theirs", u.s), p("ae-p", u.why), h("label", { class: "ae-label" }, h("span", null, "Say it your way"), rewrite), h("div", { class: "ae-row" }, swap));
+        show(p("ae-meta", "Your sentence"), p("ae-theirs", u.s), p("ae-p", u.why), h("label", { class: "ae-label" }, h("span", null, "Say it your way"), rewrite), row(swap));
       };
       const turn = (label, to) => btn("ae-lnk", label, () => { S.sec = to; V.stuck = 0; keep(); render(); }, { disabled: to < 0 || to >= sections.length, "data-f": label });
       counts();
@@ -671,7 +678,7 @@
           h("div", { class: "ae-write" },
             h("div", { class: "ae-outline" }, p("ae-meta", "Your outline"), own.length ? own.map((t) => p("ae-theirs", t)) : p("ae-miss", "Nothing from you here yet."), cover, points),
             h("div", null, area, h("p", { class: "ae-meta ae-between" }, counter, all))),
-          h("div", { class: "ae-row" }, btn("", "Stuck?", stuck), btn("", "What is missing here", lacking), btn("", "Make this clearer", clearer)),
+          row(btn("", "Stuck?", stuck), btn("", "What is missing here", lacking), btn("", "Make this clearer", clearer)),
           help,
           h("div", { class: "ae-end" }, sendIt),
           sent,
