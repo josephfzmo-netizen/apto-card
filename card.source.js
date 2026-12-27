@@ -1619,6 +1619,9 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     let rows = flat([data.items, data.questions, data.cards]).filter((x) => x != null);
     // A card written as one question, without the list around it.
     if (!rows.length && ["q", "question", "front", "choices", "mnemonic", "steps", "grade", "essay", "table"].some((k) => data[k])) rows = [{ ...data, draw: null, map: null, words: null, graph: null }];
+    // A grade sent as one item per rubric line ("Thesis, out of 5") draws as the one grade.
+    const m = rows.map((r) => str(r.q).split(/\W+out of /));
+    if (m[0] && /essay|grade$/i.test(data.activity) && m.every((x) => x[1])) rows = [{ topic: rows[0].topic, grade: { lines: m.map(([name, max], i) => ({ ...rows[i], name, max, got: rows[i].got ?? rows[i].accept?.[0] })) } }];
     return rows.map((raw, i) => {
       let item = null;
       try {
