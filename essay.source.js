@@ -217,17 +217,15 @@
       const [a, b] = str(raw.points).split("/").map(parseFloat), now = checks(raw.checks), old = checks(before[i]);
       const zero = a === 0, points = a > 0 ? b || a : 0;
       lines.push({
-        raw, zero, points, of: [b, raw.of, raw.max, raw.outOf, raw.worth].map(parseFloat).find($yes), name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
+        raw, zero, points, of: [raw.of].map(parseFloat).find($yes), name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
         got: zero ? 0 : score(now, points), then: zero && before[i] !== undefined ? 0 : score(old, points), checks: now,
       });
     });
-    // A 0 point line counts with the maximum ChatGPT said, else the one all the other lines use; with neither there is no total, never a kinder one.
-    const w = lines.map((l) => l.points).filter($yes), one = w.every((x) => x === w[0]) && w[0];
-    let gap;
-    for (const l of lines) if (l.zero && !(l.points = l.of || one)) gap = 1;
+    // A 0 point line counts only with a maximum of its own (the card puts a written one in "of"). Never one taken from the other lines.
+    const gap = lines.filter((l) => l.zero && !(l.points = l.of));
     const marked = lines.filter((l) => l.got !== null);
     const total = (from, key) => round(from.reduce((sum, l) => sum + l[key], 0));
-    const why = gap ? "No total: 0 points, no maximum." : marked.length ? "" : "No line could be marked, so there is no total.";
+    const why = gap[0] ? (gap[1] ? gap.length + " lines have" : "One line has") + " no maximum, so there is no total: " + gap.map((l) => l.name).join("; ") + ", 0 points" + (gap[1] ? " each." : ".") : marked.length ? "" : "No line could be marked, so there is no total.";
     if (!why) {
       const worth = total(marked, "points");
       const both = before.length > 0 && marked.every((l) => l.then !== null);

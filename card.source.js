@@ -914,7 +914,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
   // Everyday short forms of long words.
   const longer = (t) => str(t).replace(/\b(carb|chromo|mito)(s?)\b/gi, (m, a, s) => ({ carb: "carbohydrate" + s, chromo: "chromosome" + s, mito: "mitochondria" })[a.toLowerCase()]);
+  // "Photosystem 2" is "Photosystem II": a Roman numeral after a name reads as its number. A lone I or V only after a word that is numbered that way.
+  const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
+  const numbered = (t) => str(t).replace(/(?<=\p{L}{2} )(ii|iii|iv|vi|vii|viii|ix)(?![\p{L}\p{N}])|(?<=\b(?:photosystem|complex|type|class|phase|stage|meiosis|mitosis|polymerase) )(i|v)(?![\p{L}\p{N}'])/giu, (r) => ROMAN[r.toLowerCase()]);
   const typedRight = (typed, item) => {
+    if (numbered(typed) !== str(typed) || item.accept.some((a) => numbered(a) !== str(a))) return typedRight(numbered(typed), { ...item, accept: item.accept.map(numbered) });
     if (longer(typed) !== str(typed) || item.accept.some((a) => longer(a) !== str(a) && str(typed).length > str(a).length)) return typedRight(longer(typed), { ...item, accept: item.accept.map(longer) });
     if (item.accept.some((raw) => unitClash(typed, raw)) || (item.unit && unitClash(typed, "1" + item.unit))) return false;
     if (item.caseSensitive !== true) {
@@ -1003,7 +1007,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (!given || !$obj(given)) return null;
     const raw = tidy(given);
     const essay = ["grade", "essay"].find((k) => raw[k] != null);
-    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, essay === "grade" ? added(raw.grade) : raw.essay) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
+    const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, essay === "grade" ? maxed(raw.grade) : raw.essay) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
     base.live = !!(base.draw || base.map || base.words || base.graph);
     const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
     base.q = unrepeat(base.q, code);
@@ -1286,6 +1290,26 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return Object.fromEntries($pairs(v).filter(([k, x]) => own.includes(k) || !isMark(k, x)).map(([k, x]) => [k,
       k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
   };
+  // A 0 point line's maximum where it is written and nowhere else: its own field, or a plain form ending its name or points ("0/2", "0 of 2 points",
+  // "(2 points)"), or the grade's stated total when it is the one line without. It is handed to the essay grader as the line's "of". Free text is never read.
+  const saidMax = (v) => {
+    const s = str(v), m = /(?:^|[\s(:])0 ?\/ ?(\d+(?:\.\d+)?)(?: ?(?:points?|pts?))?\)?$/i.exec(s) || /(?:^|[\s(:])0 of (\d+(?:\.\d+)?) (?:points?|pts?)\)?$/i.exec(s) || /\((\d+(?:\.\d+)?) ?(?:points?|pts?)\)$/i.exec(s);
+    return m ? parseFloat(m[1]) || 0 : 0;
+  };
+  const maxed = (g) => {
+    const out = added(g);
+    if (!g || !$isList(g.lines)) return out;
+    const read = g.lines.map((l) => {
+      const [a, b] = str(l?.points).split("/").map(parseFloat);
+      const of = [b, l?.of, l?.max, l?.outOf, l?.worth].map(parseFloat).find((n) => n > 0);
+      return { zero: a === 0, max: a > 0 ? b || a : of || (a === 0 && (saidMax(l.name) || saidMax(l.points))) || 0 };
+    });
+    const without = read.filter((r) => !r.max);
+    const stated = [g.outOf, g.max, g.of, g.worth, str(g.total).split("/")[1], str(g.score).split("/")[1]].map(parseFloat).find((n) => n > 0);
+    if (without.length === 1 && without[0].zero && stated) without[0].max = $max(0, stated - read.reduce((sum, r) => sum + r.max, 0));
+    read.forEach((r, i) => { if (r.zero && r.max) out.lines[i].of = r.max; });
+    return out;
+  };
   // The essay tools live in their own file, put into the card when it is built. Without it the words are still shown.
   const essayTool = (kind, data) => (box, api) => {
     const own = W.__aptoEssay && W.__aptoEssay[kind];
@@ -1368,7 +1392,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
 
   // ---------------------------------------------------------------- typing from memory
-  const letters_ = (t) => $low(unmark(t)).normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
+  const letters_ = (t) => $low(numbered(unmark(t))).normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
   const distance = (a, b) => {
     let row = Array.from({ length: b.length + 1 }, (x, j) => j);
     for (let i = 1; i <= a.length; i++) {
@@ -1392,7 +1416,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (mine.includes(t)) return "exact";
     if (names.some((n, k) => k !== i && n.map(letters_).includes(t))) return "other";
     // One wrong letter from five letters up, two from eleven; never when another name of the list is as near.
-    const off = $min(...mine.map((x) => (x.length >= 5 && distance(x, t) <= (x.length >= 11 ? 2 : 1) ? distance(x, t) : Infinity)));
+    const off = $min(...mine.map((x) => (x.length >= 5 && x.replace(/\D/g, "") === t.replace(/\D/g, "") && distance(x, t) <= (x.length >= 11 ? 2 : 1) ? distance(x, t) : Infinity)));
     return off < Infinity && !names.some((n, k) => k !== i && n.some((y) => distance(letters_(y), t) <= off)) ? "close" : "no";
   };
 
@@ -2093,7 +2117,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const lecture = str(data.lecture || data.lectureId || flat(data.lectureIds || data.sourceIds)[0]), course = str(data.classId || data.class);
     // Half points are doubled, so the record keeps the same share in whole numbers.
     const twice = mark && (mark[1] % 1 || mark[2] % 1) ? 2 : 1;
-    const record = mark ? "\nScore: " + mark[1] + " of " + mark[2] + "\nThen record it once with save_study_result. " + (twice > 1 ? "The card shows the student " + mark[1] + " of " + mark[2] + "; so it is stored in half points, whole numbers for the record only" : "In whole numbers for the record only") + ": activity essay grade, topic " + (about || "essay") + ", score " + $round(mark[1] * twice) + ", total " + $round(mark[2] * twice) + ", attempt essay" + (twice > 1 ? "half-" : "-") + (id >>> 0).toString(36) + "." : "";
+    const record = mark ? "\nScore: " + mark[1] + " of " + mark[2] + "\nThen record it once with save_study_result. " + (twice > 1 ? "The card shows the student " + mark[1] + " of " + mark[2] + "; so it is stored in half points, whole numbers for the record only" : "In whole numbers for the record only") + ": activity essay grade, topic " + (str(data.topic || first.topic || (first.grade || data.grade)?.topic) || "essay") + ", score " + $round(mark[1] * twice) + ", total " + $round(mark[2] * twice) + ", attempt essay" + (twice > 1 ? "half-" : "-") + (id >>> 0).toString(36) + ". Give no missed or right list." : "";
     return "Please save this card to my apto with save_study_output, kind study_card. The whole card is below, to be kept line for line as written.\n" +
       "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture (sourceIds): " + lecture : "") + (course ? "\nClass (classId): " + course : "") + "\n" + out.join("\n") + record;
   };
