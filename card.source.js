@@ -2054,7 +2054,10 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   // What this page has written to the chat's memory, ahead of ChatGPT's own copy, which can arrive late. Each card has keys of its own.
   let mine = {};
   const memory = () => ({ ...W.openai?.widgetState, ...mine });
-  const remember = (key, value) => { mine[key] = value; W.openai?.setWidgetState?.(memory()); };
+  // ChatGPT refuses to keep anything for a card it wrote itself (tried live), so what is remembered may last only as long as the card is open.
+  const remember = (key, value) => { mine[key] = value; try { Promise.resolve(W.openai?.setWidgetState?.(memory())).catch(() => {}); } catch {} };
+
+  const PRESS = "Press Send in the chat so apto keeps it.";
 
   // ---------- styles a drawing writes
   // A page style reaches everything, so every rule a drawing brings is rewritten to match only inside its own area.
@@ -2197,8 +2200,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture (sourceIds): " + lecture : "") + (course ? "\nClass (classId): " + course : "") + "\n" + out.join("\n") + record;
   };
 
-  // `only`: the cards of a set to go over again, by their place in it.
-  const render = (data, only) => {
+  // `only`: the cards of a set to go over again, by their place in it; `past`: the answers the set already has, its run number and how many were left.
+  const render = (data, only, past) => {
     if (drawn || !data || !$obj(data)) return;
     if (!D.body) { $on(D, "DOMContentLoaded", () => render(data)); return; }
     drawn = true;
@@ -2261,8 +2264,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     follow();
 
     // ---------- score and the one result line
-    const marks = [], collectors = [];
-    let keys = null, held_ = false, done = false, flash = false, ending = null, ended = null, finishButton = null, told = 0, sig = null, about = clean(data.topic);
+    const marks = past ? past[0] : [], collectors = [];
+    let keys = null, held_ = false, done = false, flash = false, ending = null, ran = past?.[1], soon = null, finishButton = null, told = 0, sig = null, about = clean(data.topic);
     const setProgress = (n) => { progress.style.transform = "scaleX(" + $max(0, $min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
       if (!finishButton) finishButton = button(bar, "", "", () => finish());
@@ -2270,6 +2273,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       finishButton.className = "fin " + (cls || "");
       finishButton.hidden = false;
       quiet();
+      // Said before a long set is lost, not after.
+      if (sig !== null && items.length > 9 && !W.openai?.aptoKeep && !soon) bar.after(soon = el(root, "p", "note", "A reload can lose these answers. Finish now, then Send, keeps them."));
     };
     // A drawing with its own Finish button keeps the only one. Looked at after the drawing's own click has finished.
     const quiet = () => setTimeout(() => {
@@ -2287,22 +2292,22 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     const keepQuiz = (fin) => {
       const chat = W.openai, back = flash && done && !fin;
       // A flashcard looked at again after the end.
-      if (back) fin = ended;
+      if (back) fin = ran[0];
       // Nothing is kept before the questions are read.
       if (sig === null || !chat || !chat.setWidgetState || (done && !fin) || !items.length || collectors.length) return;
       remember("aptoQuiz_" + sig, {
         sig, at, told, fin, rc: items.map((item) => item.rc || 0),
-        marks: marks.map(([topic, ok, of, tag]) => [topic, ok, of ? items.indexOf(of) : -1, tag]),
+        marks: marks.map(([topic, ok, of, ...more]) => [topic, ok, of ? items.indexOf(of) : -1, ...more]),
         done: items.map((item) => (item.done || item.said ? 1 : 0)),
         tried: items.map((item) => item.tried || 0),
         // A set of flashcards: which of its cards these are, and what was said of each, since two cards may share a topic.
-        ...(flash && { only, back, cards: items.map((item) => [item.done, item.ok, item.said]) }),
+        ...(flash && { only, back, ran, cards: items.map((item) => [item.done, item.ok, item.said]) }),
       });
     };
     const mark = (topic, ok, of, unoffered) => {
       if (done) return -1;
       marks.push([topic, !!ok, of]);
-      marks[marks.length - 1].push(tagOf(current));
+      marks[marks.length - 1].push(tagOf(current), ...(ran ? [ran[2]] : []));
       keepQuiz();
       if (finishButton) quiet();
       else if (!unoffered) offerFinish("Finish now");
@@ -2329,16 +2334,17 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const rest = asked.filter((item) => !item.done && !item.said && !(item.kind === "look" && item.part));
       const sets = $map(), pairs = $set(), units = [];
       // In the order answered: which list and place, the kind, and whether a hint was opened. A crossword word is "b".
-      const log = [];
-      for (const [topic, ok, of, tag] of all) {
+      const use = [];
+      for (const [topic, ok, of, tag, more] of all) {
         const name = clean(topic) || about || "item";
         const into = ok === null ? blank : ok ? right : missed;
         $push(into, name);
-        if (ok !== null) $push(log, (ok ? "r" : "m") + into.length + (tag || "b"));
+        if (ok !== null) $push(use, [name, !!ok, tag || "b", more]);
         if (of && mixed_) {
           pairs.add(name);
           sets.set(of, ok && sets.get(of) !== false);
-        } else $push(units, ok);
+        // Cards gone over again leave the score and what was left as the first run had them.
+        } else if (!more) $push(units, ok);
       }
       // What was not reached is in the total, and is never called missed. A set split over boards is one question.
       const unreached = $set(rest.map((item) => item.whole || item));
@@ -2347,30 +2353,54 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         unreached.delete(of);
       }
       // A problem in steps counts each step not yet tried; the tried ones are answers already.
-      const left = mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? unsaid(item) : 1), 0) : rest.reduce((sum, item) => sum + unsaid(item), 0);
+      const left = ran ? ran[1] : mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? unsaid(item) : 1), 0) : rest.reduce((sum, item) => sum + unsaid(item), 0);
       const unit = (!mixed_ ? (rest.every((item) => item.kind === "match") ? "pair" : "name") : rest.every((item) => item.kind === "flip") ? "card" : rest.every((item) => item.kind === "steps") ? "step" : rest.every((item) => item.kind === "mnemonic") ? "name" : "question") + (left > 1 ? "s" : "");
       const got = units.filter((ok) => ok).length, total = units.length + left;
-      // Said only when the line lists another number of answers than the questions answered.
-      const listed = right.length + missed.length;
       const score = got + "/" + total;
-      const stamp = str(again) || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
-      keepQuiz(ended = stamp);
-      const write = (most) => {
+      const stamp = str(again) || ran?.[0] || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      if (flash) ran ||= [stamp, left];
+      keepQuiz(stamp);
+      // The message over some of the answers, or nothing when it is more than apto reads: 20000 characters, 400 names a list, 400 kinds.
+      // `fold` writes a name shared by several cards once, with their number, and `kinds` tells how each was asked.
+      const write = (use, fold, kinds, run) => {
         // A name never reads as one of the message's own sentences: an unseen mark breaks the words the reader looks for.
-        const plainly = (t) => t.replace(/;/g, ",").replace(/(?=I got \d|Missed:|Right:|Question kinds|Run number|not answered|answers are listed)/g, "\u2060");
-        const names = (all) => all.map((t) => plainly(t.slice(0, most).trim())).join("; ");
-        const activity = (clean(data.activity) || "quiz").replace(/_/g, " ");
-        return "Please save my finished " + activity + " to apto. I got " + got + " of " + total + " right. Topic: " + plainly(about || "study") + "." +
-          (missed.length ? " Missed: " + names(missed) + "." : "") + (right.length ? " Right: " + names(right) + "." : "") +
-          (left ? " " + left + " not answered." : "") + (listed !== units.filter((ok) => ok !== null).length ? " " + listed + " answers are listed." : "") +
-          (log.length ? " Question kinds, in order: " + log.map((t) => t.replace(/^(.)(\d+)(.)(h?)$/, (m, r, n, k, h) => (r === "r" ? "right " : "missed ") + n + " " + KINDS[k] + (h ? " with a hint" : ""))).join("; ") + "." : "") +
-          " Run number " + stamp + ", so the same quiz is not counted twice.";
+        const plainly = (t) => t.replace(/;/g, ",").replace(/(?=I got \d|Missed:|Right:|Question kinds|Run number|not answered|answers are listed|more from |\(\d+ cards\)$)/g, "\u2060");
+        const at = $map(), over = use.filter((x) => x[3]).length, activity = (clean(data.activity) || "quiz").replace(/_/g, " ");
+        const [missed, right] = [false, true].map((ok) => {
+          const groups = $map();
+          let n = 0;
+          for (const x of use) if (x[1] === ok) {
+            const key = fold ? !x[3] + x[0] : x;
+            groups.set(key, [...(groups.get(key) || []), x]);
+          }
+          return [...groups.values()].map((all) => {
+            $each(all, (x) => at.set(x, ++n));
+            return plainly(all[0][0]) + (all[1] ? " (" + all.length + " cards)" : "");
+          });
+        });
+        const line = "Please save my finished " + activity + " to apto. I got " + got + " of " + total + " right. Topic: " + plainly(about || "study") + "." +
+          (missed.length ? " Missed: " + missed.join("; ") + "." : "") + (right.length ? " Right: " + right.join("; ") + "." : "") +
+          (left ? " " + left + " not answered." : "") + (use.length !== units.filter((ok) => ok !== null).length ? " " + use.length + " answers are listed." : "") +
+          (over ? " " + over + " more from going over cards again; the score is the first run." : "") +
+          (kinds && use.length ? " Question kinds, in order: " + use.map((x) => (x[1] ? "right " : "missed ") + at.get(x) + " " + KINDS[x[2][0]] + (x[2][1] ? " with a hint" : "")).join("; ") + "." : "") +
+          " Run number " + stamp + (over ? run : "") + ", so the same quiz is not counted twice.";
+        return line.length <= 20000 && $max(missed.length, right.length, kinds && use.length) <= 400 && line;
       };
-      // apto reads at most 8000 characters: a very long line shortens its names and keeps every one of them.
-      let most = 80, line = write(most);
-      while (line.length > 8000 && most > 8) line = write((most -= 8));
+      // A name is never cut. What does not fit is left out and said: practice first, the oldest of it before the newest, and first answers last of all.
+      let line, short = "";
+      const fits = (use, run) => (line = write(use, 0, 1, run) || write(use, 1, 1, run) || write(use, 1, 0, run));
+      const first = use.filter((x) => !x[3]), round = ran?.[2], last = use.filter((x) => x[3] === round && round);
+      if ((round > 1 && use.length - first.length > 100) || !fits(use, "-again")) {
+        short = "the practice is";
+        // The newest round alone has a run number of its own, so it takes nothing away from a round sent before.
+        if (round > 1 && fits([...first, ...last], "-again" + round)) short = "practice before this round is";
+        else while (!fits(first)) { first.length -= 10; short = "answers after the first " + first.length + " are"; }
+        short = " Too much for one message: " + short + " left out.";
+      }
+      if ($max(first.length, last.length) > 100) short += " apto keeps 100 answers of a run.";
       top.hidden = true;
       bar.hidden = true;
+      soon?.remove();
       held_ = main.contains(D.activeElement) || bar.contains(D.activeElement);
       main.innerHTML = end.innerHTML = "";
       progressBox.style.visibility = "";
@@ -2397,10 +2427,9 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const note = el(box, "p", "note"), actions = el(box, "div", "bar");
       let failed = false;
       const fail = () => {
+        $say(note, "This could not be sent. Copy the line and paste it into the chat." + short);
         if (failed) return;
         failed = true;
-        $say(note, "This could not be sent. Copy the line and paste it into the chat.");
-        $all(actions, ".tag").forEach((n) => n.remove());
         const text = el(box, "p", "line", esc(line));
         const copy = button(actions, "Copy", "go", () => {
           W.getSelection().selectAllChildren(text);
@@ -2418,20 +2447,17 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         progressBox.style.visibility = "";
         setProgress(0);
       });
+      // The chat never says whether the student pressed Send or Cancel, so nothing here says "sent".
       const send = () => {
-        try {
-          const sent = W.openai.sendFollowUpMessage({ prompt: line });
-          // "Sent" is remembered only once the chat has taken it.
-          Promise.resolve(sent).then(() => remember("aptoOut_" + sig, stamp), fail);
-          $say(note, "Sent to the chat. If ChatGPT asks, press Send so apto keeps it.");
-        } catch (error) { fail(); }
+        $say(note, PRESS + short);
+        try { Promise.resolve(W.openai.sendFollowUpMessage({ prompt: line })).catch(fail); }
+        catch (error) { fail(); }
       };
       // A finished card opened again shows its result, sends nothing by itself, and can be done again as new practice.
       if (!again) send();
       else if (!flash) button(actions, "Go again", "quiet", () => afresh());
       // The student may have closed ChatGPT's Send box: the same line, same attempt, can go again.
-      if (again && memory()["aptoOut_" + sig] !== stamp) button(actions, "Send again", "quiet", send);
-      else if (!failed) sent(actions, send);
+      button(actions, "Send again", "quiet", send);
     };
 
     // The whole card again, or only some of its cards: new practice, with a run number of its own.
@@ -2441,13 +2467,11 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       remember("aptoQuiz_" + sig, null);
       keys = null;
       drawn = false;
-      render(data, some);
+      render(data, some, some && [marks, [ran[0], ran[1], (ran[2] || 0) + 1]]);
       const card = $one(root, ".flip");
       if (card) quietFocus(card);
     };
 
-    // After sending: said plainly, with a quiet way to do it once more.
-    const sent = (row, again) => { el(row, "span", "tag", "Sent"); button(row, "Send again", "quiet", again); };
 
     // ---------- free drawing
     const apiFor = (box) => {
@@ -3828,7 +3852,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         to: (way) => {
           const near = at + way, seen = items[near]?.kind === "flip" && (way < 0 || items[near].done);
           // The set is over: its cards can be looked at again, up to the end and back.
-          if (done) return near < 0 ? null : () => { at = near; if (near < items.length) show(true); else { keepQuiz(ended); wipe(main); $add(main, ending); held_ = true; toEnd(); } };
+          if (done) return near < 0 ? null : () => { at = near; if (near < items.length) show(true); else { keepQuiz(ran[0]); wipe(main); $add(main, ending); held_ = true; toEnd(); } };
           const to = seen ? near : way < 0 || (!item.done && W.openai?.aptoKeep) ? at : after(near);
           return to !== at && to < items.length ? () => { at = to; show(true); } : null;
         },
@@ -3883,13 +3907,13 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 
     // Reopened half way: the answers given are put back and the card goes on at the first question not answered.
     if (items.length && !collectors.length && kept && kept.sig === sig) {
-      marks.push(...kept.marks.map(([topic, ok, of, tag]) => [topic, ok, items[of], tag]));
+      marks.push(...kept.marks.map(([topic, ok, of, ...more]) => [topic, ok, items[of], ...more]));
       told = kept.told;
       $each(items, (item, i) => { item.done = !!kept.done[i]; item.tried = kept.tried[i] || item.tried; item.rc = kept.rc?.[i]; });
       // The card on screen, answered or not. A set kept before 1.3.0 goes on at the first card not answered.
-      if (kept.cards) { at = kept.at; $each(items, (item, i) => { [item.done, item.ok, item.said] = kept.cards[i]; }); }
+      if (kept.cards) { at = kept.at; $each(items, (item, i) => { [item.done, item.ok, item.said] = kept.cards[i]; }); ran = kept.ran; }
       else at = after(kept.at);
-      if (marks.length) offerFinish("Finish now");
+      if (marks.length && (!only || items.some((item) => item.done || item.said))) offerFinish("Finish now");
     }
     if (at && at >= items.length) {
       setProgress(1);
@@ -3908,6 +3932,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       if (data.saved === true) el(row, "span", "tag", "Saved to apto");
       else {
         const unsaved = (why) => { el(root, "p", "note", why); wipe(row); };
+        const again = () => button(row, "Send again", "quiet", save);
         const save = () => {
           const prompt = inWords(data, about, $one(root, ".ae-score")?.textContent, sig);
           if (prompt.length > 20000) return unsaved("This card is too long to send, so it was not saved."), false;
@@ -3916,9 +3941,9 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
           catch (error) { return fail(), false; }
           return true;
         };
-        if (sig !== null && memory()["aptoSent_" + sig]) sent(row, save);
+        if (sig !== null && memory()["aptoSent_" + sig]) again();
         else {
-          const first = button(row, "Save to apto", "", () => { if (save()) { first.remove(); sent(row, save); } });
+          const first = button(row, "Save to apto", "", () => { if (save()) { first.remove(); el(row, "span", "tag", PRESS); again(); } });
         }
       }
     }
