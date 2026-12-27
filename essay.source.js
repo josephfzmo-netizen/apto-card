@@ -216,19 +216,20 @@
       // ChatGPT writes 0 for a line that earned nothing: a marked line, not a missing one.
       const zero = points === 0 && str(raw.points) !== "";
       lines.push({
-        raw, points: points > 0 ? points : 0, name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
+        raw, zero, points: points > 0 ? points : 0, name: str(raw.name) || "Line " + (i + 1), why: str(raw.why), quote: str(raw.quote), fix: str(raw.fix),
         got: zero ? 0 : score(now, points), then: zero && before[i] !== undefined ? 0 : score(old, points), checks: now,
       });
     });
+    // A 0 point line is 0 of 0 unless ChatGPT said what it is worth: a worth is never guessed.
+    for (const l of lines) if (l.zero) l.points = Number(l.raw.of || l.raw.max || l.raw.outOf || l.raw.worth) || 0;
     const marked = lines.filter((l) => l.got !== null);
     const total = (from, key) => round(from.reduce((sum, l) => sum + l[key], 0));
     if (marked.length) {
       const worth = total(marked, "points");
       const both = before.length > 0 && marked.every((l) => l.then !== null);
       root.append(
-        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, worth ? "of " + worth : "points")),
+        h("p", { class: "ae-score" }, both && h("small", null, "Then " + total(marked, "then") + ", now "), String(total(marked, "got")), " ", h("small", null, "of " + worth)),
         p("ae-p", "Estimate. Your teacher decides."));
-      if (!worth) root.append(p("ae-note", "Every line scored 0. The reasons are below."));
     } else root.append(p("ae-p", "No line could be marked, so there is no total."), p("ae-note", "Estimate. Your teacher decides."));
     const left = lines.length - marked.length;
     if (marked.length && left) root.append(p("ae-note", left + (left === 1 ? " line was" : " lines were") + " not checked, so " + (left === 1 ? "it is" : "they are") + " left out of the total."));
@@ -280,7 +281,7 @@
           l.quote && h("span", { class: "ae-said" }, "“" + l.quote.replace(/^["“]+|["”]+$/g, "") + "”"),
           // A fix outside the three above is still said.
           l.fix && !fixes.includes(l) && h("span", { class: "ae-worth" }, l.fix),
-          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "why", "quote", "fix"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
+          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
           l.got === null && str(l.raw.points) && !l.points && h("span", { class: "ae-worth" }, "points: " + str(l.raw.points)),
         ]);
       })));

@@ -866,7 +866,68 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const want = core(accept);
     return want !== "" && core(typed) === want;
   };
+  // Capitals count only where they plainly change the meaning, decided for each accepted answer on its own: genotypes, symbols and formulas, and m or M in a unit. In doubt, either case is taken.
+  const squash = (t) => str(t).replace(/[\s^{}_]/g, "");
+  const GENES = /genotype|allele|punnett|gamete|heterozyg|homozyg|dominant|recessive|\bcross\b|\b(?:([A-Za-z])\1){1,3}\s*[x×]\s*(?:([A-Za-z])\2){1,3}\b/i;
+  const ELEMENTS = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Nd Pt Au Hg Pb Bi Po Rn Ra U Pu W Hf".split(" ");
+  // The letters of a formula, without its charge, numbers and brackets.
+  const core = (t) => t.replace(/[()\[\]·+\-^\d]/g, "");
+  const formula = (t) => {
+    const parts = core(t).match(/[A-Z][a-z]?|[a-z]/g);
+    return !!parts && parts.every((p) => ELEMENTS.includes(p));
+  };
+  const genes = (t) => /^(([A-Za-z])\2)+$/i.test(t) || /^(X[A-Za-z]?|Y){2,}$/.test(t) && t.includes("X");
+  const capsCount = (accept, q) => {
+    const t = squash(accept).replace(/[.;,]+$/, ""), genetic = GENES.test(q);
+    if (genes(t) && (genetic || /[a-z][A-Z]|[A-Z][a-z]|X/.test(t) && t.length > 1)) return true;
+    // "all Pp": a pair of one letter in two cases, inside a longer answer.
+    if ((str(accept).match(/\b([A-Za-z])\1\b/gi) || []).some((p) => p[0] !== p[1])) return true;
+    if (genetic && (/^[A-Za-z]$/.test(t) && !(/blood/i.test(q) && /[ABO]/.test(t)) || /\b([A-Za-z])\1\b/i.test(accept))) return true;
+    if (/^[A-Za-z]$/.test(t)) return /symbol|\bunits?\b/i.test(q);
+    // A unit on its own: mW is not MW.
+    if (/^[mM](W|V|A|J|N|Hz|Pa)$/.test(t)) return true;
+    if (!formula(t)) return false;
+    const c = core(t);
+    // Co and CO are two things; a number or an inner capital makes it a formula; Na or Fe is a symbol where chemistry is asked.
+    return /^C[oO]$/.test(c) || /\d/.test(t) || /.[A-Z]/.test(c) || /^[A-Z][a-z]$/.test(c) && /symbol|element|chemical|formula|\bions?\b|compound|periodic/i.test(q);
+  };
+  // "h2o" can only be H2O; "co" may be Co or CO, so there the capitals still decide.
+  const oneReading = (t) => formula(t) && !genes(t) && (/\d/.test(t) || (t.match(/[A-Z]/g) || []).length > 1 && !(t.length === 2 && (t === "NO" || ELEMENTS.includes(t[0] + t[1].toLowerCase()))));
+  // Typed all small, or all capitals for a longer formula (HCL), where only one formula can be meant.
+  const lowered = (typed, accept) => {
+    const t = squash(typed), a = squash(unmark(accept));
+    return (t === t.toLowerCase() || t === t.toUpperCase() && core(t).length > 2) && oneReading(a) && a.toLowerCase() === t.toLowerCase();
+  };
+  // Words of three letters or more read the same in either case ("All Pp"), unless a capital sits inside them (NaOH).
+  const soften = (t) => str(t).replace(/(?<![A-Za-z\d])[A-Za-z]{3,}(?![A-Za-z\d])/g, (w) => (genes(w) || /.[A-Z]/.test(w) ? w : w.toLowerCase()));
+  // A heterozygote reads the same either way round, and so do the X chromosomes.
+  const paired = (t) => {
+    const x = squash(t);
+    if (/^(X[A-Za-z]?|Y)+$/.test(x) && x.includes("X")) return x.match(/X[A-Za-z]?|Y/g).sort((a, b) => (a < b ? -1 : 1)).join("");
+    return str(t).replace(/([A-Za-z])([A-Za-z])/g, (m, a, b) => (a !== b && a.toLowerCase() === b.toLowerCase() && a > b ? b + a : m));
+  };
+  // m and M are two units after a number: 5 mW is not 5 MW, 2 m is not 2 M. "5 ML" or "12 M/S" is only shouting.
+  const UNITS = /\d\s*([mM](?:(?:W|w|V|v|A|a|J|j|Hz|HZ|hz|Pa|PA|pa|N|n|G|g|Ω)(?![A-Za-z])|(?![A-Za-z\/])))/g;
+  const unitClash = (typed, wanted) => {
+    const units = (t) => [...str(t).matchAll(UNITS)].map((m) => m[1]), want = units(wanted);
+    return units(typed).some((g) => !want.includes(g) && want.some((w) => w.toLowerCase() === g.toLowerCase() && w[0] !== g[0]));
+  };
+  // Everyday short forms of long words.
+  const longer = (t) => str(t).replace(/\b(carb|chromo|mito)(s?)\b/gi, (m, a, s) => ({ carb: "carbohydrate" + s, chromo: "chromosome" + s, mito: "mitochondria" })[a.toLowerCase()]);
   const typedRight = (typed, item) => {
+    if (longer(typed) !== str(typed) || item.accept.some((a) => longer(a) !== str(a) && str(typed).length > str(a).length)) return typedRight(longer(typed), { ...item, accept: item.accept.map(longer) });
+    if (item.accept.some((raw) => unitClash(typed, raw)) || (item.unit && unitClash(typed, "1" + item.unit))) return false;
+    if (item.caseSensitive !== true) {
+      const q = str(item.q), strict = item.accept.filter((raw) => capsCount(unmark(raw), q));
+      if (strict.length) {
+        const as = (t) => soften(squash(t).length ? paired(unmark(t)) : t), mine = squash(as(typed)).replace(/[.;,]+$/, "");
+        if (strict.some((raw) => squash(as(raw)) === mine || lowered(typed, raw))) return true;
+        // Anything else that differs only in capitals is wrong; a longer answer is still read below, capitals counting. The other accepted answers take either case.
+        if (typedRight(typed, { ...item, accept: strict.map(soften), caseSensitive: true })) return true;
+        const rest = item.accept.filter((raw) => !strict.includes(raw));
+        return rest.length > 0 && typedRight(typed, { ...item, q: "", accept: rest });
+      }
+    }
     const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
     const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
     const slack = $abs(+(item.tolerance) || 0);
@@ -885,6 +946,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   const indexOf = (choices, a) => {
     if ($isNum(a)) return choices[a] != null ? a : -1;
     const t = $low($trim(str(a)));
+    const as = choices.findIndex((c) => $trim(str(c)) === $trim(str(a)));
+    if (as >= 0) return as;
     let i = choices.findIndex((c) => $low($trim(str(c))) === t);
     if (i < 0 && /^[a-z][).]?$/.test(t)) i = t.charCodeAt(0) - 97;
     if (i < 0 && /^\d+$/.test(t)) i = +(t);
@@ -953,7 +1016,14 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return item.q || item.blocks.length || item.svg || item.live || item.choices.length || item.why || item.hint ? item : null;
     };
     const tool = mnemonicItem(base, raw.mnemonic) || stepsItem(base, raw.steps);
-    if (tool) return tool;
+    if (tool) {
+      if (tool.kind === "steps") {
+        const text = [tool.q, ...tool.given, ...tool.list.map((s) => str(s.ask))].join(" "), mine = picture(text, raw, !!raw.svg, tool.q);
+        if (mine) Object.assign(tool, { svg: mine, draw: null, live: false });
+        else if (!tool.svg && !tool.draw && /\b(draw|picture|sketch|diagram)/i.test(text)) tool.blocks = tool.blocks.concat({ kind: "text", value: "This card has no picture." });
+      }
+      return tool;
+    }
     const front = textOf(raw.front);
     if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back) } : look();
 
@@ -1047,6 +1117,126 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return { ...base, kind: "mnemonic", q: cue, device, names, notes: rows.map((row) => row[1]), letters, hints, pairs: heads.map((n) => [n]) };
   };
   // A problem worked one step at a time.
+  // Pictures ChatGPT has drawn wrong are drawn by the card from the problem's own words and numbers.
+  const art = (w, inner, h) => '<svg ' + (h ? 'width="' + w + '" height="' + h + '" style="display:block" ' : "") + 'viewBox="0 0 ' + w + " " + (h || 130) + '" fill="none" stroke="currentColor" stroke-width="1.5">' + inner + "</svg>";
+  const label = (x, y, t) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">' + esc(t) + "</text>";
+  // Whether a supplied circuit is wrong: it names none of the resistors, or a bare wire joins the two plates of its battery.
+  const shorted = (source, ohms) => {
+    const body = new DOMParser().parseFromString(str(source), "text/html").body, said = body.textContent;
+    if (!ohms.some((r) => new RegExp("(?<![\\d.])" + r.replace(".", "\\.") + "(?![\\d.])").test(said)) && !/R[1-9]/.test(said)) return true;
+    if ($all(body, "[transform]").length) return false;
+    let seg = [];
+    const parts = [], xs = [0], ys = [0], add = (a, b, c, d) => { xs.push(a, c); ys.push(b, d); if (a === c || b === d) $push(seg, [$min(a, c), $min(b, d), $max(a, c), $max(b, d)]); };
+    const num = (e, n) => +e.getAttribute(n) || 0;
+    for (const e of $all(body, "line")) add(num(e, "x1"), num(e, "y1"), num(e, "x2"), num(e, "y2"));
+    for (const e of $all(body, "polyline,polygon")) {
+      const n = (e.getAttribute("points") || "").trim().split(/[\s,]+/).map(Number);
+      for (let i = 2; i + 1 < n.length; i += 2) add(n[i - 2], n[i - 1], n[i], n[i + 1]);
+    }
+    for (const e of $all(body, "path")) {
+      const d = e.getAttribute("d") || "";
+      if (/[cqsta]/i.test(d)) continue;
+      let x = 0, y = 0, at = [0, 0], cmd = "";
+      const t = d.match(/[a-z]|-?(\d+\.?\d*|\.\d+)/gi) || [];
+      for (let i = 0; i < t.length; ) {
+        if (/[a-z]/i.test(t[i])) cmd = t[i++];
+        const c = $low(cmd), rel = cmd === c, X = rel ? x : 0, Y = rel ? y : 0;
+        let nx = x, ny = y;
+        if (c === "z") [nx, ny] = at;
+        else if (c === "h") nx = X + +t[i++];
+        else if (c === "v") ny = Y + +t[i++];
+        else { nx = X + +t[i++]; ny = Y + +t[i++]; }
+        if (c === "m") { at = [nx, ny]; cmd = rel ? "l" : "L"; } else add(x, y, nx, ny);
+        x = nx; y = ny;
+        if (c === "z" && i < t.length && !/[a-z]/i.test(t[i])) break;
+      }
+    }
+    const rects = [...$all(body, "rect")].map((e) => [num(e, "x"), num(e, "y"), num(e, "x") + num(e, "width"), num(e, "y") + num(e, "height")]);
+    for (const [a, b, c, d] of rects) { xs.push(c); ys.push(d); }
+    const wide = $max(...xs) - $min(...xs), tall = $max(...ys) - $min(...ys);
+    // A small box is a part, and the wire under it does not count; a big one is the wire itself.
+    for (const r of rects) if ((r[2] - r[0]) * 2 < wide && (r[3] - r[1]) * 2 < tall) $push(parts, r); else { add(r[0], r[1], r[2], r[1]); add(r[2], r[1], r[2], r[3]); add(r[0], r[3], r[2], r[3]); add(r[0], r[1], r[0], r[3]); }
+    for (const p of parts) seg = seg.flatMap((q) => {
+      const k = q[1] === q[3] ? 0 : 1, o = 1 - k;
+      if (q[o] < p[o] || q[o] > p[o + 2] || q[k + 2] <= p[k] || q[k] >= p[k + 2]) return [q];
+      const before = [...q], after = [...q];
+      before[k + 2] = p[k]; after[k] = p[k + 2];
+      return [before, after].filter((x) => x[k + 2] - x[k] > 0.5);
+    });
+    const group = seg.map((_, i) => i), root = (i) => (group[i] === i ? i : (group[i] = root(group[i])));
+    const touch = (a, b) => a[0] <= b[2] + 1.5 && b[0] <= a[2] + 1.5 && a[1] <= b[3] + 1.5 && b[1] <= a[3] + 1.5;
+    // The battery: two short parallel plates of different length, one over the other.
+    const plate = (a, b) => [0, 1].some((k) => {
+      const o = 1 - k, one = a[k + 2] - a[k], two = b[k + 2] - b[k], gap = $abs(a[o] - b[o]);
+      return a[o] === a[o + 2] && b[o] === b[o + 2] && one > 0 && two > 0 && $abs(one - two) > 3 && $max(one, two) < wide / 5 && gap > 2 && gap <= 40 && $abs(a[k] + a[k + 2] - b[k] - b[k + 2]) < 4;
+    });
+    const pairs_ = [];
+    for (let i = 0; i < seg.length; i++) for (let j = 0; j < i; j++) { if (plate(seg[i], seg[j])) $push(pairs_, [i, j]); else if (touch(seg[i], seg[j])) group[root(i)] = root(j); }
+    return pairs_.some(([i, j]) => root(i) === root(j));
+  };
+  const picture = (text, raw, drawn, asked) => {
+    const ohms = [...asked.matchAll(/(\d+(?:\.\d+)?)[ -]*(?:\u03a9|ohm)/gi)].map((m) => m[1]);
+    if (ohms.length > 1 && ohms.length < 5 && /parallel/i.test(asked) && (!raw.svg || /resist|circuit/i.test(asked)) && !/series/i.test(asked)) {
+      // ChatGPT's own drawing stays unless it is plainly not this circuit.
+      if (raw.draw || raw.svg && !shorted(raw.svg, ohms)) return "";
+      const volts = /(\d+(?:\.\d+)?) *V\b/.exec(asked), end = 40 + 80 * ohms.length;
+      // The battery sits in the left side; the top and bottom wires meet only through the resistors.
+      return art(end + 60, '<path d="M40 55V20H' + end + 'M40 75V110H' + end + 'M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery")) +
+        ohms.map((r, i) => { const x = 120 + 80 * i; return '<path d="M' + x + ' 20V45M' + x + ' 85V110"/><rect x="' + (x - 8) + '" y="45" width="16" height="40"/>' + label(x + 32, 69, r + " \u03a9"); }).join(""));
+    }
+    // The degrees said beside an angle word, never degrees C or F.
+    const DEG = "(\\d+(?:\\.\\d+)?)[ -]*(?:\\u00b0|deg(?:ree)?s?\\b)(?![ -]*(?:[CF]\\b|celsius|fahr))", WORD = "(?:ramp|inclined?|slope[ds]?|angled?)";
+    const found_ = new RegExp(WORD + "\\D{0,20}?" + DEG + "|" + DEG + "[^\\d.]{0,20}?" + WORD, "i").exec(text), slope = found_ && [0, found_[1] || found_[2]];
+    if (/\b(ramp|incline)/i.test(text) && slope && +slope[1] > 4 && +slope[1] < 65) {
+      const a = +slope[1] * $Math.PI / 180, w = $min(220, 100 / $Math.tan(a)), h = w * $Math.tan(a), kg = /(\d+(?:\.\d+)?) *kg/i.exec(text);
+      return art(260, '<path d="M20 120H' + (20 + w) + "V" + (120 - h) + 'Z"/><g transform="translate(' + (20 + w / 2) + " " + (120 - h / 2) + ") rotate(-" + slope[1] + ')"><rect x="-18" y="-24" width="36" height="24"/></g>' +
+        label(62, 115, slope[1] + "\u00b0") + (kg ? label(20 + w / 2, 110 - h / 2 - 26, kg[1] + " kg") : ""));
+    }
+    // Molecules: as many as the equation counts, atoms touching, each named.
+    const found = drawn && new RegExp(SIDE + "\\s*=\\s*" + SIDE).exec(bareChem(JSON.stringify(raw))), sides = found && equation(found[0]);
+    if (!sides || /[(\[\u00b7]/.test(sides.flat().map((t) => t[0]).join(""))) return "";
+    const total = [{}, {}];
+    const terms = sides.map((side, s) => side.map(([name, n]) => {
+      const counts = {};
+      for (const m of name.matchAll(/([A-Z][a-z]?)(\d*)/g)) counts[m[1]] = (counts[m[1]] || 0) + (+m[2] || 1);
+      for (const [a, k] of $pairs(counts)) total[s][a] = (total[s][a] || 0) + k * n;
+      const spots = n < 7 && shape($pairs(counts));
+      if (!spots) return { text: (n > 1 ? n + " " : "") + name, w: name.length * 8 + 24, h: 26 };
+      const xs = spots.map((p) => p[1]), ys = spots.map((p) => p[2]), left = $min(...xs) - 13, top = $min(...ys) - 13;
+      const one = $max(...ys) + 13 - top;
+      return { n, spots, left, top, one, w: $max(...xs) + 13 - left, h: n * one + (n - 1) * 8 };
+    }));
+    // An equation that does not balance is the question itself: no picture gives it away.
+    if (!Object.keys({ ...total[0], ...total[1] }).every((k) => total[0][k] === total[1][k])) return "";
+    const high = $max(...terms.flat().map((t) => t.h)) + 4, mid = high / 2;
+    let x = 2, out = "";
+    const sign = (t, w) => { out += label(x + w / 2, mid + 4, t); x += w; };
+    $each(terms, (side, s) => {
+      if (s) sign("\u2192", 36);
+      $each(side, (t, i) => {
+        if (i) sign("+", 28);
+        if (t.text) out += label(x + t.w / 2, mid + 4, t.text);
+        else for (let k = 0; k < t.n; k++) for (const [atom, ax, ay] of t.spots) {
+          const cx = x + ax - t.left, cy = mid - t.h / 2 + k * (t.one + 8) + ay - t.top;
+          out += '<circle cx="' + cx + '" cy="' + cy + '" r="13"/>' + label(cx, cy + 4, atom);
+        }
+        x += t.w;
+      });
+    });
+    return x < 520 ? art(x + 2, out, high) : "";
+  };
+  // Where each atom of a molecule sits, or nothing when the card cannot say: one or two atoms, or one atom with 2 to 4 of another.
+  const shape = (atoms) => {
+    const all = atoms.flatMap(([a, k]) => Array(k).fill(a));
+    if (all.length < 3) return all.map((a, i) => [a, 26 * i, 0]);
+    const [centre, k] = atoms.find((a) => a[1] === 1) || [], [other, many] = atoms.find((a) => a[0] !== centre) || [];
+    if (atoms.length !== 2 || !k || centre === "H" || many > 4) return null;
+    const bent = /^(O|S|N)$/.test(centre), flat_ = /^(C|Be)$/.test(centre);
+    const at = many === 2 ? (bent ? [[-21, 15], [21, 15]] : flat_ && [[-26, 0], [26, 0]])
+      : many === 3 ? (/^(N|P)$/.test(centre) ? [[-22, 14], [22, 14], [0, 27]] : /^(B|S)$/.test(centre) && [[0, -26], [-23, 13], [23, 13]])
+      : /^(C|Si)$/.test(centre) && [[0, -26], [0, 26], [-26, 0], [26, 0]];
+    return at && [[centre, 0, 0], ...at.map(([x, y]) => [other, x, y])];
+  };
   const stepsItem = (base, w) => {
     const list_ = w && $obj(w) ? list(w.list).filter((x) => x && $obj(x) && str(x.ask) && (x.answer != null || x.accept != null)) : [];
     if (!list_.length) return null;
@@ -1068,7 +1258,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if ($isList(v)) return v.map((x) => added(x, own));
     if (!v || !$obj(v)) return isMark("", v) ? "" : v;
     return Object.fromEntries($pairs(v).filter(([k, x]) => own.includes(k) || !isMark(k, x)).map(([k, x]) => [k,
-      k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
+      k === "lines" ? added(x, ["name", "points", "checks", "why", "quote", "fix", "of", "max", "outOf", "worth"]) : own.includes(k) && k !== "before" ? x : added(x, [])]));
   };
   // The essay tools live in their own file, put into the card when it is built. Without it the words are still shown.
   const essayTool = (kind, data) => (box, api) => {
@@ -1159,7 +1349,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   };
   // "exact", "close" (a small slip in a long name), "other" (a name from elsewhere in the list) or "no".
   const recalled = (names, i, typed) => {
-    const t = letters_(typed), mine = names[i].map(letters_);
+    const t = letters_(longer(typed)), mine = names[i].map((n) => letters_(longer(n)));
+    // Names that differ only in capitals, as PP, Pp and pp do, are told apart by them.
+    const every = names.flat(), strict = (n) => capsCount(unmark(n), "") || every.some((o) => squash(o) !== squash(n) && squash(o).toLowerCase() === squash(n).toLowerCase());
+    if (every.some(strict)) {
+      const as = (n) => squash(paired(unmark(n)));
+      if (names[i].some((n) => as(n) === as(typed) || lowered(typed, n))) return "exact";
+      if (names.some((n) => n.some((y) => as(y) === as(typed)))) return "other";
+      if (names[i].every(strict)) return "no";
+    }
     if (mine.includes(t)) return "exact";
     if (names.some((n, k) => k !== i && n.map(letters_).includes(t))) return "other";
     // One wrong letter from five letters up, two from eleven; never when another name of the list is as near.
@@ -1186,7 +1384,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const x = m ? number(text) : null;
     if (x == null) return null;
     const unit = unitOf(step.unit), typed = unitOf(m[2]);
-    if (typed && unit && typed !== unit) return "That answer is in " + m[2] + ". This step needs " + str(step.unit) + ".";
+    if (typed && unit && (typed !== unit || unitClash("1" + m[2], "1" + step.unit))) return "That answer is in " + m[2] + ". This step needs " + str(step.unit) + ".";
     const near = (a, t) => $abs(x - a) <= $abs(a) * t + 1e-12;
     const slack = $abs(+(step.tolerance) || 0);
     if (slack ? $abs(x - want) <= slack + $abs(want) * 1e-9 : near(want, 0.01)) return "";
@@ -1228,7 +1426,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
   // A problem is never named after its drawing.
   const idea = (s) => (/\b(diagram|drawing|figure|picture|illustration|sketch)$/i.test($trim(str(s))) ? "" : clean(s));
   // "Example" names nothing: the column of the card's table that holds the answer does.
-  const generic = (s) => /^examples?$/i.test($trim(str(s)));
+  const generic = (s) => /^(examples?|memory (trick|aid|tip|list)|real[- ]?life( example)?|what (they|both) share|similarities|(key )?differences)[.:!]?$/i.test($trim(str(s)));
   const columnOf = (item, tables) => {
     const answers = (item.right ? item.right.map((i) => item.choices[i]) : item.accept || []).map((a) => letters_(a)).filter($yes);
     for (const [head, ...rows] of tables) for (const row of rows) {
@@ -1723,6 +1921,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // ---------------------------------------------------------------- the card
   let drawn = false, waiting;
+  // What this page has written to the chat's memory, ahead of ChatGPT's own copy, which can arrive late. Each card has keys of its own.
+  let mine = {};
+  const memory = () => ({ ...W.openai?.widgetState, ...mine });
+  const remember = (key, value) => { mine[key] = value; W.openai?.setWidgetState?.(memory()); };
 
   // ---------- styles a drawing writes
   // A page style reaches everything, so every rule a drawing brings is rewritten to match only inside its own area.
@@ -1823,6 +2025,46 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     return root;
   };
 
+  // The whole card in plain words, for ChatGPT to copy when it saves: the pressed card, never another one, and no code.
+  const KINDS = { c: "multiple choice", t: "true or false", s: "short answer", o: "order", m: "match", b: "blank", x: "other" };
+  const inWords = (data, about, shown, id) => {
+    const out = [], say = (depth, text) => out.push("  ".repeat(depth) + text);
+    const flatText = (v) => !v || !$obj(v);
+    const walk = (value, label, depth) => {
+      if (value == null || value === "" || typeof value === "function") return;
+      if (flatText(value)) return say(depth, label + ": " + String(value).replace(/\r?\n/g, "\n" + "  ".repeat(depth + 1)));
+      if ($isList(value)) {
+        if (!value.length) return;
+        if (value.every(flatText)) return say(depth, label + ": " + value.join(" ; "));
+        say(depth, label + ":");
+        return $each(value, (v, i) => walk(v, String(i + 1), depth + 1));
+      }
+      say(depth, label + ":");
+      for (const [k, v] of $pairs(value)) if (!/^(draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, depth + 1);
+    };
+    const map = data.map && $obj(data.map) ? data.map : null;
+    const first = list(data.items)[0] || data;
+    const mark = /([\d.]+) of ([\d.]+)$/.exec(shown || "");
+    const kind = first.grade || data.grade ? "graded essay" : str(data.activity) || (map ? (list(map.days).length ? "study plan" : "concept map") : first.essay ? "essay helper" : data.graph ? "graph" : "study card");
+    for (const [k, v] of $pairs(data)) if (!/^(activity|topic|map|seed|keepOrder|saved|lecture|lectureId|draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, 0);
+    if (map) {
+      for (const n of list(map.nodes).filter($yes)) {
+        say(0, "Box " + str(n.id) + ": " + str(n.label));
+        for (const [k, v] of $pairs(n)) if (k !== "id" && k !== "label") walk(v, k, 1);
+      }
+      for (const e of list(map.edges).filter($yes)) say(0, "From box " + str(e.from) + " to box " + str(e.to) + (str(e.label) ? ": " + str(e.label) : ""));
+      for (const d of list(map.days).filter($isList)) say(0, str(d[0]) + ": box " + flat(d.slice(1)).map(str).join(", "));
+      for (const [k, v] of $pairs(map)) if (!/^(nodes|edges|days)$/.test(k)) walk(v, k, 0);
+    }
+    if (!out.length) return "";
+    const lecture = str(data.lecture || data.lectureId);
+    // Half points are doubled, so the record keeps the same share in whole numbers.
+    const twice = mark && (mark[1] % 1 || mark[2] % 1) ? 2 : 1;
+    const record = mark ? "\nScore: " + mark[1] + " of " + mark[2] + "\nThen record it once with save_study_result, in whole numbers for the record only: activity essay grade, topic " + (about || "essay") + ", score " + $round(mark[1] * twice) + ", total " + $round(mark[2] * twice) + ", attempt essay-" + (id >>> 0).toString(36) + "." : "";
+    return "Save this card to apto with save_study_output, kind study_card. The whole card is below: copy every line word for word and do not rebuild it from memory.\n" +
+      "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture: " + lecture : "") + "\n" + out.join("\n") + record;
+  };
+
   const render = (data) => {
     if (drawn || !data || !$obj(data)) return;
     if (!D.body) { $on(D, "DOMContentLoaded", () => render(data)); return; }
@@ -1908,16 +2150,16 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return kind + (item.hinted ? "h" : "");
     };
     // A half finished run of questions is kept with the chat, so closing it loses nothing.
-    const keepQuiz = () => {
+    const keepQuiz = (fin) => {
       const chat = W.openai;
       // Nothing is kept before the questions are read.
-      if (sig === null || !chat || !chat.setWidgetState || done || !items.length || collectors.length) return;
-      chat.setWidgetState({ ...chat.widgetState, aptoQuiz: {
-        sig, at, told,
+      if (sig === null || !chat || !chat.setWidgetState || (done && !fin) || !items.length || collectors.length) return;
+      remember("aptoQuiz_" + sig, {
+        sig, at, told, fin, rc: items.map((item) => item.rc || 0),
         marks: marks.map(([topic, ok, of, tag]) => [topic, ok, of ? items.indexOf(of) : -1, tag]),
         done: items.map((item) => (item.done ? 1 : 0)),
         tried: items.map((item) => item.tried || 0),
-      } });
+      });
     };
     const mark = (topic, ok, of, unoffered) => {
       if (done) return -1;
@@ -1930,7 +2172,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
 
     const unsaid = (item) => item.pairs.length - Object.keys(item.tried || {}).length;
-    const finish = () => {
+    const finish = (again) => {
       current = null;
       if (done) return;
       // Answers already sent are never sent again.
@@ -1942,7 +2184,6 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         return;
       }
       done = true;
-      if (W.openai && W.openai.setWidgetState && !collectors.length) W.openai.setWidgetState({ ...W.openai.widgetState, aptoQuiz: null });
       const right = [], missed = [], blank = [];
       // A matching set among other kinds of question is one question, right only with every pair right; a card of
       // nothing but matching sets counts its pairs.
@@ -1973,13 +2214,19 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const got = units.filter((ok) => ok).length, total = units.length + left;
       // Said only when the line lists another number of answers than the questions answered.
       const listed = right.length + missed.length;
-      const extra = (left ? " | left: " + left : "") + (listed !== units.filter((ok) => ok !== null).length ? " | answers: " + listed : "");
       const score = got + "/" + total;
-      const stamp = ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      const stamp = str(again) || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      keepQuiz(stamp);
       const write = (most) => {
-        const names = (all) => all.map((t) => t.slice(0, most).trim()).join("; ");
-        return "Save this to apto. apto result: " + (clean(data.activity) || "quiz") + " | " + (about || "study") + " | " + score +
-          " | missed: " + names(missed) + " | right: " + names(right) + extra + " | log: " + log.join(" ") + " | attempt: " + stamp;
+        // A name never reads as one of the message's own sentences: an unseen mark breaks the words the reader looks for.
+        const plainly = (t) => t.replace(/;/g, ",").replace(/(?=I got \d|Missed:|Right:|Question kinds|Run number|not answered|answers are listed)/g, "\u2060");
+        const names = (all) => all.map((t) => plainly(t.slice(0, most).trim())).join("; ");
+        const activity = clean(data.activity) || "quiz";
+        return "Please save my finished " + activity + " to apto. I got " + got + " of " + total + " right. Topic: " + plainly(about || "study") + "." +
+          (missed.length ? " Missed: " + names(missed) + "." : "") + (right.length ? " Right: " + names(right) + "." : "") +
+          (left ? " " + left + " not answered." : "") + (listed !== units.filter((ok) => ok !== null).length ? " " + listed + " answers are listed." : "") +
+          (log.length ? " Question kinds, in order: " + log.map((t) => t.replace(/^(.)(\d+)(.)(h?)$/, (m, r, n, k, h) => (r === "r" ? "right " : "missed ") + n + " " + KINDS[k] + (h ? " with a hint" : ""))).join("; ") + "." : "") +
+          " Run number " + stamp + ", so the same quiz is not counted twice.";
       };
       // apto reads at most 8000 characters: a very long line shortens its names and keeps every one of them.
       let most = 80, line = write(most);
@@ -2011,6 +2258,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         if (failed) return;
         failed = true;
         $say(note, "This could not be sent. Copy the line and paste it into the chat.");
+        $all(actions, ".tag").forEach((n) => n.remove());
         const text = el(box, "p", "line", esc(line));
         const copy = button(actions, "Copy", "go", () => {
           W.getSelection().selectAllChildren(text);
@@ -2031,13 +2279,21 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const send = () => {
         try {
           const sent = W.openai.sendFollowUpMessage({ prompt: line });
-          if (sent && sent.catch) sent.catch(fail);
+          // "Sent" is remembered only once the chat has taken it.
+          Promise.resolve(sent).then(() => remember("aptoOut_" + sig, stamp), fail);
           $say(note, "Sent to the chat. If ChatGPT asks, press Send so apto keeps it.");
         } catch (error) { fail(); }
       };
-      send();
+      // A finished card opened again shows its result, sends nothing by itself, and can be done again as new practice.
+      if (!again) send();
+      else button(actions, "Go again", "quiet", () => {
+        remember("aptoQuiz_" + sig, null);
+        drawn = false;
+        render(data);
+      });
       // The student may have closed ChatGPT's Send box: the same line, same attempt, can go again.
-      if (!failed) sent(actions, send);
+      if (again && memory()["aptoOut_" + sig] !== stamp) button(actions, "Send again", "quiet", send);
+      else if (!failed) sent(actions, send);
     };
 
     // After sending: said plainly, with a quiet way to do it once more.
@@ -2895,8 +3151,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const recall = (item, ui) => {
       const { box, act, onward } = ui, names = item.names, n = names.length;
       const at_ = el(box, "div", "mnem");
-      let stage = "learn", queue = [], k = 0, first = {}, got = {}, shown = false, missed = false, msg = "", scored = false, finished = false;
-      const dropped = {}, kept_ = item.tried || (item.tried = {});
+      let [stage = "learn", queue = [], k = 0, first = {}, got = {}, dropped = {}, scored = false] = item.rc || [], shown = false, missed = false, msg = "", finished = false;
+      const kept_ = item.tried || (item.tried = {});
       const checked = (i, ok) => { if (i in kept_) return; kept_[i] = ok; ui.said?.(i, ok); };
       const start = (next) => { stage = next; queue = names.map((x, i) => i); k = 0; first = {}; got = {}; shown = missed = false; msg = ""; draw(true); };
       const table = (cell, now) => {
@@ -2926,6 +3182,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
       };
       const draw = (focus) => {
+        item.rc = [stage, queue, k, first, got, dropped, scored];
+        ui.keep();
         wipe(at_);
         const meta = (t) => el(at_, "p", "meta", t);
         if (stage === "learn") {
@@ -3003,8 +3261,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         }
         draw(focus);
       };
+      // A Punnett square the steps ask for is not filled in before they are answered.
+      const boxes = /punnett|square|box|offspring/i.test([item.q, ...item.list.map((s) => s.ask)].join(" ")) && item.list.some((s) => /^([A-Za-z])\1$/i.test(squash(value(s))));
+      const cells = [];
+      if (boxes) for (const node of $all(box, "td,svg text")) if (/^\s*([A-Za-z])\1\s*$/i.test(node.textContent)) $push(cells, [node, node.textContent]);
       const draw = (focus) => {
         item.at = k;
+        for (const [node, own] of cells) node.textContent = k >= n ? own : "?";
         wipe(at_);
         const done_ = k >= n;
         if (done_ && item.end) el(at_, "p", "q", fmt(item.end));
@@ -3324,7 +3587,8 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
         // No Finish appears in the middle of a list; one already there now sends this answer too.
         said: (i, ok) => { mark(clean(item.pairs[i][0]), ok, undefined, true); },
         corrected: () => {},
-        step: (step, ok) => { const t = idea(step.topic) || item.name; mark(t, ok); },
+        keep: () => keepQuiz(),
+        step: (step, ok) => { const t = (!generic(step.topic) && idea(step.topic)) || item.name; mark(t, ok); },
       }, moved);
     };
 
@@ -3342,13 +3606,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     });
 
     // Reopened half way: the answers given are put back and the card goes on at the first question not answered.
-    const kept = W.openai?.widgetState?.aptoQuiz;
-    if (items.length && !collectors.length && kept && kept.sig === sig && kept.marks.length) {
+    const kept = memory()["aptoQuiz_" + sig];
+    if (items.length && !collectors.length && kept && kept.sig === sig) {
       marks.push(...kept.marks.map(([topic, ok, of, tag]) => [topic, ok, items[of], tag]));
       told = kept.told;
-      $each(items, (item, i) => { item.done = !!kept.done[i]; item.tried = kept.tried[i] || item.tried; });
+      $each(items, (item, i) => { item.done = !!kept.done[i]; item.tried = kept.tried[i] || item.tried; item.rc = kept.rc?.[i]; });
       for (at = kept.at; at < items.length && items[at].done;) at++;
-      offerFinish("Finish now");
+      if (marks.length) offerFinish("Finish now");
     }
     if (at && at >= items.length) {
       setProgress(1);
@@ -3356,12 +3620,27 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       offerFinish("Finish", "go");
     } else if (items.length) safe(show, false);
     else if (!top.textContent && !$one(top, "svg,canvas,input,button")) el(main, "p", "note", "This card arrived without anything to show. Ask for it again.");
+    if (kept?.sig === sig && kept.fin) safe(finish, kept.fin);
     // Nothing to answer means no Finish, so this is how the card gets saved. The Workspace's copy is already saved.
     const chat = W.openai;
     if (chat?.sendFollowUpMessage && !chat.aptoMark && (items.length || data.map || data.graph || data.draw) && (data.map || (!data.words && items.every((i) => i.kind === "look" && !i.words)))) {
       const row = el(root, "div", "bar");
-      const save = () => chat.sendFollowUpMessage({ prompt: "Save this card to apto exactly as it is, every word the same: " + (about || "study") });
-      const first = button(row, "Save to apto", "", () => { save(); first.remove(); sent(row, save); });
+      if (data.saved === true) el(row, "span", "tag", "Saved to apto");
+      else {
+        const unsaved = (why) => { el(root, "p", "note", why); wipe(row); };
+        const save = () => {
+          const prompt = inWords(data, about, $one(root, ".ae-score")?.textContent, sig);
+          if (prompt.length > 20000) return unsaved("This card is too long to send, so it was not saved."), false;
+          const fail = () => unsaved("This could not be sent, so it was not saved.");
+          try { Promise.resolve(chat.sendFollowUpMessage({ prompt })).then(() => remember("aptoSent_" + sig, 1), fail); }
+          catch (error) { return fail(), false; }
+          return true;
+        };
+        if (sig !== null && memory()["aptoSent_" + sig]) sent(row, save);
+        else {
+          const first = button(row, "Save to apto", "", () => { if (save()) { first.remove(); sent(row, save); } });
+        }
+      }
     }
     // The line keeps its space when there is nothing to count, so the header never sits on the content.
     if (!asked.length && !collectors.length && items.length < 2) $cls(progressBox, "off");
