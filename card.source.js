@@ -83,54 +83,129 @@
     on: "primary-foreground accent-foreground",
   }).map(([ours, names]) => names.split(" ").map((n) => "--" + n + ":var(--ap-" + ours + ")").join(";")).join(";");
 
-  // "&" stands for #apto-card. Element rules use :where so whatever ChatGPT draws can restyle them, while the host's own element colours lose.
+  // "&" stands for #apto-card, "~" for "var(--ap-" "^" for the thin line of a border, "|" for "div:where(&)" and "?" for "border-radius:", so the built file stays under its size limit. Element rules use :where so whatever ChatGPT draws can restyle them, while the host's own element colours lose.
   const CSS = `
 html,body{background:transparent!important;margin:0!important;padding:0!important}\
-&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:var(--ap-acc);__HOST__}\
+&{display:block;box-sizing:border-box;width:100%;max-width:800px;background:~bg);color:~ink);border:^;?18px;padding:18px 24px 20px;font:400 15px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere;text-align:left;accent-color:~acc);__HOST__}\
 & *{box-sizing:border-box}\
 & [hidden]{display:none!important}\
-div:where(&) :is(h1,h2,h3,h4,h5,h6,p,li,div,span,label,small,b,i){color:inherit;font-family:inherit;letter-spacing:normal}\
-div:where(&) :is(h1,h2,h3,h4,p){margin:8px 0}\
-div:where(&) :is(button,input,select,textarea),div:where(&) button:hover{font:500 14.5px/20px Inter,system-ui,sans-serif;color:var(--ap-ink);background:transparent;border:1px solid var(--ap-line);border-radius:999px;min-height:44px;padding:8px 18px;margin:0;max-width:100%}\
-div:where(&) :is(input,textarea,select){border-radius:10px;font-weight:400;font-size:16px}\
+| :is(h1,h2,h3,h4,h5,h6,p,li,div,span,label,small,b,i){color:inherit;font-family:inherit;letter-spacing:normal}\
+| :is(h1,h2,h3,h4,p){margin:8px 0}\
+| :is(button,input,select,textarea),| button:hover{font:500 14.5px/20px Inter,system-ui,sans-serif;color:~ink);background:transparent;border:^;?999px;min-height:44px;padding:8px 18px;margin:0;max-width:100%}\
+| :is(input,textarea,select){?10px;font-weight:400;font-size:16px}\
 & button{cursor:pointer;transition:transform .12s ease-out,opacity .12s ease-out}\
 & button:active{transform:scale(.97)}\
-& :focus-visible{outline:2px solid var(--ap-acc);outline-offset:2px}\
-& input:focus{border-color:var(--ap-acc)}\
-div:where(&) input:is([type=range],[type=checkbox],[type=radio]){min-height:0;padding:0;margin:4px 6px 4px 0;border:0;border-radius:0;background:none;vertical-align:middle;accent-color:var(--ap-acc)}\
-div:where(&) input[type=range]{display:block;width:100%;height:24px;margin:8px 0}\
-div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}\
+& :focus-visible{outline:2px solid ~acc);outline-offset:2px}\
+& input:focus{border-color:~acc)}\
+| input:is([type=range],[type=checkbox],[type=radio]){min-height:0;padding:0;margin:4px 6px 4px 0;border:0;?0;background:none;vertical-align:middle;accent-color:~acc)}\
+| input[type=range]{display:block;width:100%;height:24px;margin:8px 0}\
+| input:is([type=checkbox],[type=radio]){width:18px;height:18px}\
 & .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}\
 & .head svg{display:block;flex:none}\
 & .mode::after{content:"";position:absolute;inset:-4px}\
 & .mode{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;font-size:13px}\
-& .prog{height:4px;border-radius:4px;background:var(--ap-track);overflow:hidden;margin:12px 0 16px}\
-& .prog i{display:block;height:4px;background:var(--ap-acc);transform:scaleX(0);transform-origin:left;transition:transform .24s cubic-bezier(.2,.7,.2,1)}\
+& .prog{height:4px;?4px;background:~track);overflow:hidden;margin:12px 0 16px}\
+& .prog i{display:block;height:4px;background:~acc);transform:scaleX(0);transform-origin:left;transition:transform .24s cubic-bezier(.2,.7,.2,1)}\
 & .prog.off{background:transparent}\
-& .meta{color:var(--ap-mu);font-size:13px;line-height:17px;margin:0 0 6px;font-variant-numeric:tabular-nums}\
+& .meta{color:~mu);font-size:13px;line-height:17px;margin:0 0 6px;font-variant-numeric:tabular-nums}\
 & .q{font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.015em;margin:0 0 14px}\
 & .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}\
-& .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-radius:10px;text-align:left;padding:10px 14px;font-weight:400;font-size:15px}\
-& .opt:hover{border-color:var(--ap-acc)}\
-& .key{flex:none;width:16px;color:var(--ap-mu);font-size:13px;font-weight:500}\
+& .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;?10px;text-align:left;padding:10px 14px;font-weight:400;font-size:15px}\
+& .opt:hover{border-color:~acc)}\
+& .key{flex:none;width:16px;color:~mu);font-size:13px;font-weight:500}\
 & .tx{flex:1;min-width:0}\
-& .tag{flex:none;color:var(--ap-mu);font-size:12px;font-weight:500}\
-& .opt[aria-pressed=true]{border-color:var(--ap-acc);background:var(--ap-card)}\
-& .opt.ok{border:2px solid var(--ap-acc);background:var(--ap-card)}\
-& .opt.no{border:2px dashed var(--ap-mu)}\
+& .tag{flex:none;color:~mu);font-size:12px;font-weight:500}\
+& .opt[aria-pressed=true]{border-color:~acc);background:~card)}\
+& .opt.ok{border:2px solid ~acc);background:~card)}\
+& .opt.no{border:2px dashed ~mu)}\
 & .say{margin:14px 0 0}\
-& .hint{margin:12px 0 0;color:var(--ap-mu)}\
+& .hint{margin:12px 0 0;color:~mu)}\
 & .type{display:flex;gap:8px;align-items:center;flex-wrap:wrap}\
 & .type input{flex:1 1 200px;min-width:0}\
-& .flip{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;width:100%;min-height:168px;border-radius:20px;background:var(--ap-card);padding:24px;text-align:center;font-size:22px;line-height:30px;font-weight:300;letter-spacing:-.015em}\
-& .back{display:block;width:100%;border-top:1px solid var(--ap-line);padding-top:14px;font-size:16px;line-height:26px;font-weight:400;letter-spacing:0}\
+&{--ap-face:#f6f6f8;--ap-tile:#f6f6f8;--ap-hair:rgba(20,20,40,.07);--ap-ink2:#3d3d45}\
+&.d{--ap-face:#34343a;--ap-tile:rgba(255,255,255,.05);--ap-hair:rgba(255,255,255,.07);--ap-ink2:#c9c8d3}\
+&.fs{max-width:934px;?24px;padding:16px;--ap-ink:#0a0a0a!important;--ap-mu:#62626b!important;--ap-line:rgba(20,20,40,.14)!important;--ap-acc:#5b3fe0!important}\
+&.fs.d{--ap-bg:#232327!important;--ap-ink:#ececf1!important;--ap-mu:#9b98a8!important;--ap-line:rgba(255,255,255,.14)!important;--ap-acc:#a99bff!important}\
+&.fs .in{animation:none}\
+&.fs>.head,&.fs>.prog,&:not(.tall) .top .ttl,& .fc :is(.hd,.tp){display:none}\
+& .fc{container-type:inline-size}\
+& .fc :is(p,div){margin:0;min-width:0}\
+& .fc button{display:flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 20px;border:0;font-size:15px}\
+& .fc :disabled{cursor:default}\
+& .fc svg,& .top svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}\
+& .top :is(.ttl,.cnt){display:flex;align-items:center;gap:12px;height:44px;margin:0 -13px 0 0;font-size:14px;line-height:20px;color:~mu);font-variant-numeric:tabular-nums}\
+& .top p{margin:0}\
+& .top button{width:44px;height:44px;padding:0;border:0;?10px;display:grid;place-items:center;margin-left:-12px}\
+& .top .r{margin-left:auto}\
+& .segs{display:flex;gap:4px;height:4px;margin:4px 0 12px}\
+& .segs i{flex:1;?9px;background:~line)}\
+& .segs .y{background:color-mix(in srgb,~acc) 42%,~line))}\
+& .segs .n{background:color-mix(in srgb,~mu) 55%,~line))}\
+& .segs .now{background:~acc)}\
+& .many{gap:0;align-items:center;height:8px}\
+& .many i{height:3px;?0}\
+& .many .now{flex:none;width:16px;height:8px;?9px}\
+& .flip{display:flex;flex-direction:column;align-items:center;min-height:236px;padding:20px 20px 16px;?20px;background:~face);text-align:center;cursor:pointer;transition:transform .14s ease-out}\
+& .flip:active,& .flip[data-press]{transform:scale(.985);transition-duration:.09s}\
+&.d .flip{--ap-mu:#a19eae}\
+& .flip.fin_{cursor:default;transform:none;outline:0}\
+& .md{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%}\
+& .two{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;width:100%}\
+& .face{grid-area:1/1;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%}\
+& .fc :is([aria-hidden=true].face,.flip:not(.over,.fin_) .ft){visibility:hidden}\
+& .fc .lab,& .num{font-size:12.5px;line-height:18px;font-weight:400;letter-spacing:.04em;color:~mu)}\
+& .w{max-width:22em;font-size:clamp(21px,5.3cqi,38px);line-height:1.3;font-weight:600;letter-spacing:-.02em;text-wrap:balance}\
+& .w b{font-weight:inherit}\
+& .w.m{max-width:26em;font-size:clamp(17px,3.5cqi,25px);line-height:1.42;letter-spacing:-.012em}\
+& .w.s,& .w.l{max-width:30em;font-size:clamp(14.5px,2.5cqi,18px);line-height:1.45;font-weight:400;letter-spacing:0;color:~ink2)}\
+& .w.l{max-width:36em;font-size:clamp(14.5px,2.3cqi,17px);line-height:1.5;text-align:left;text-wrap:pretty}\
+& :is(.s,.l) b{font-weight:500;color:~ink)}\
+& .gap{display:inline-block;width:5.5em;height:.9em;margin:0 2px;border-bottom:1px solid ~mu)}\
+& .w u{text-decoration:none;color:~acc)}\
+& .tip,& .ft,& .wh{font-size:13px;line-height:18px;color:~mu)}\
+& .tip{display:flex;align-items:center;gap:8px;font-size:13.5px;line-height:20px}\
+& .tip svg{width:14px;height:14px}\
+& .fc:focus-within .t1,& .fc:not(:focus-within) .t2{display:none}\
+& .ft{max-width:34em;min-height:18px}\
+& .ans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px!important;opacity:.36}\
+& .ans.on{opacity:1}\
+& .ans button{gap:8px;padding:0;border:^}\
+& .ans svg{width:16px;height:16px;stroke-width:2.2}\
+& .ans .got{background:~ink);border-color:~ink);color:~bg)}\
+& .ans .not{opacity:.36}\
+& .nv{display:flex;align-items:center;height:44px;margin-top:12px!important}\
+& .nv .prev{padding-left:14px}& .nv .nx{padding-right:12px}\
+& .nv :disabled{opacity:.35;color:~mu)}& .nv .prev:disabled{background:~tile)}\
+& .wh{flex:1;visibility:hidden;text-align:center}\
+&.fs>div:has(.nv)+.bar{position:relative;width:max-content;height:44px;margin:-44px auto 0;gap:0}\
+&.fs>.bar button{border:0;padding:8px 10px!important;color:~mu)}\
+@container (min-width:520px){& .flip{min-height:330px;padding:28px 40px 20px}& .fc .lab{font-size:13px}& .ans button{height:48px}}\
+@container (min-width:800px){& .flip{min-height:480px}& .fc .lab{font-size:14px}& .tip{font-size:15px}}\
+&.tall,&.tall :is(.fc,.nvd,.in){display:flex;flex-direction:column}\
+&.tall{min-height:100vh}\
+&.tall :is(.nvd,.in,.fc,.flip){flex:1 0 auto}\
+&.tall .flip{min-height:0;padding:16px 18px 18px;border:^}\
+&.tall .top .ttl{display:flex;height:52px;margin-bottom:2px;line-height:18px;font-size:13.5px}\
+&.tall .top .ttl b{display:block;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em;color:~ink)}\
+&.tall .top .cnt{margin-right:0}&.tall .cnt button,&.tall .flip:not(.fin_) :is(.inl,.md>.tip,.ft),&.tall .nv span{display:none}\
+&.tall .fc .hd{display:flex;justify-content:space-between;width:100%}\
+&.tall .fc .lab{font-size:12.5px}\
+&.tall .w:not(.s,.l){font-size:clamp(23px,8cqi,34px);line-height:1.24}\
+&.tall .w.m:not(.s,.l){font-size:clamp(17px,5.4cqi,22px);line-height:1.42}\
+&.tall .fc .tp{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;line-height:20px;color:~mu)}\
+& .tp i{display:grid;place-items:center;width:44px;height:44px;border:^;?99px}\
+&.tall .nv{height:auto;margin-top:14px!important;padding-top:12px;border-top:1px solid ~hair)}\
+&.tall .nv button{width:44px;padding:0}&.tall .nv .prev{background:~tile)}\
+&.tall .wh{visibility:visible}\
+&.tall>div:has(.nv)+.bar{margin:4px auto 0}\
+@media (prefers-reduced-motion:reduce){& .fc *{transition:none!important;transform:none!important}}\
 & .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}\
 & .bar:empty,& .act:empty{display:none}\
 & .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px}\
 & .fin{margin-left:auto}\
-& button.quiet{border:0;background:none;color:var(--ap-mu);text-decoration:underline}\
-& .go,& .go:hover{background:var(--ap-acc);color:var(--ap-on);border-color:var(--ap-acc);font-weight:600;font-size:15px}\
-& .pic{display:block;margin:0 0 14px;text-align:center;color:var(--ap-ink)}\
+& button.quiet{border:0;background:none;color:~mu);text-decoration:underline}\
+& .go,& .go:hover{background:~acc);color:~on);border-color:~acc);font-weight:600;font-size:15px}\
+& .pic{display:block;margin:0 0 14px;text-align:center;color:~ink)}\
 & .pic svg{max-width:100%;height:auto}\
 & .draw{contain:layout paint;overflow-clip-margin:4px}\
 & >.head svg{width:24px!important;height:24px!important;margin:0!important;padding:0!important}\
@@ -143,113 +218,113 @@ div:where(&) input:is([type=checkbox],[type=radio]){width:18px;height:18px}\
 @media (max-width:520px){& :is(.pic,.draw) :is(svg,img){max-height:300px}}\
 & svg.dr{display:block;max-width:100%;height:auto;max-height:300px;margin:8px auto}\
 & .ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}\
-& .it{display:flex;align-items:center;gap:8px;border:1px solid var(--ap-line);border-radius:10px;padding:3px 4px 3px 6px;min-height:52px;cursor:grab;user-select:none}\
+& .it{display:flex;align-items:center;gap:8px;border:^;?10px;padding:3px 4px 3px 6px;min-height:52px;cursor:grab;user-select:none}\
 & .it .tx{flex:1}\
-& .grip{flex:none;touch-action:none;color:var(--ap-mu);padding:12px 10px}\
-div:where(&) .it button.nudge{flex:none;width:40px;padding:0;border:0}\
-& .it.drag{border-color:var(--ap-acc);background:var(--ap-card)}\
-& .it.ok{border:2px solid var(--ap-acc);background:var(--ap-card);cursor:default}\
-& .it.no{border:2px dashed var(--ap-mu);cursor:default}\
+& .grip{flex:none;touch-action:none;color:~mu);padding:12px 10px}\
+| .it button.nudge{flex:none;width:40px;padding:0;border:0}\
+& .it.drag{border-color:~acc);background:~card)}\
+& .it.ok{border:2px solid ~acc);background:~card);cursor:default}\
+& .it.no{border:2px dashed ~mu);cursor:default}\
 & .it .tag{padding-right:8px}\
 & .match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}\
 & .match .opt{flex-wrap:wrap;gap:4px 8px}\
 & .match .tx{flex:1 0 auto}\
 & .match .tag{flex:0 1 auto}\
-& .opt.sel{border:2px solid var(--ap-acc)}\
+& .opt.sel{border:2px solid ~acc)}\
 & .part{margin:0 0 20px}\
 & .score{font-size:44px;line-height:48px;font-weight:300;letter-spacing:-.03em;margin:4px 0 16px;font-variant-numeric:tabular-nums}\
-& .lab{color:var(--ap-mu);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}\
-& .list{border:1px solid var(--ap-line);border-radius:16px;overflow:hidden}\
-& .list div{padding:11px 16px;border-top:1px solid var(--ap-line)}\
+& .lab{color:~mu);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 8px}\
+& .list{border:^;?16px;overflow:hidden}\
+& .list div{padding:11px 16px;border-top:^}\
 & .list div:first-child{border-top:0}\
-& .note{color:var(--ap-mu);font-size:13.5px;line-height:20px;margin:16px 0 0}\
-& .line{user-select:all;background:var(--ap-card);border-radius:10px;padding:10px 14px;margin:8px 0 0;font-size:13.5px}\
+& .note{color:~mu);font-size:13.5px;line-height:20px;margin:16px 0 0}\
+& .line{user-select:all;background:~card);?10px;padding:10px 14px;margin:8px 0 0;font-size:13.5px}\
 & .xw{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:flex-start}\
 & .grid{display:grid;gap:2px;flex:0 1 auto;max-width:100%}\
 & .sq{position:relative;min-width:0}\
-& .sq input{display:block;width:100%;height:100%;aspect-ratio:1;min-height:0;padding:0;border-radius:6px;text-align:center;text-transform:uppercase;font-weight:500;background:var(--ap-card)}\
-& .sq small{position:absolute;left:2px;top:1px;font-size:9px;line-height:9px;color:var(--ap-mu);pointer-events:none}\
+& .sq input{display:block;width:100%;height:100%;aspect-ratio:1;min-height:0;padding:0;?6px;text-align:center;text-transform:uppercase;font-weight:500;background:~card)}\
+& .sq small{position:absolute;left:2px;top:1px;font-size:9px;line-height:9px;color:~mu);pointer-events:none}\
 & .clues{flex:1 1 220px;min-width:0}\
 & .clues p{margin:4px 0}\
 & .clues .lab:first-child{margin-top:0}\
 & .clues input{width:100%;margin:4px 0 8px;text-transform:uppercase}\
-& input.ok{border:2px solid var(--ap-acc)}\
-& input.no{border:2px dashed var(--ap-ink);text-decoration:line-through}\
+& input.ok{border:2px solid ~acc)}\
+& input.no{border:2px dashed ~ink);text-decoration:line-through}\
 & .map{position:relative;overflow-x:auto;overflow-y:hidden}\
-& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:none;stroke:var(--ap-mu);stroke-width:1.2;stroke-linejoin:round}\
-& .map svg .tip{fill:var(--ap-mu)}\
-& .map svg g.on{stroke:var(--ap-ink)}\
-& .map svg g.on .tip{fill:var(--ap-ink)}\
+& .map svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:none;stroke:~mu);stroke-width:1.2;stroke-linejoin:round}\
+& .map svg .tip{fill:~mu)}\
+& .map svg g.on{stroke:~ink)}\
+& .map svg g.on .tip{fill:~ink)}\
 & .map.near :is(svg g,.edge,.node):not(.on){opacity:.25}\
-div:where(&) .map button.node:is(*,:hover){position:absolute;left:0;top:0;width:max-content;border-radius:12px;background:var(--ap-card);font-size:14px;line-height:18px;padding:9px 12px;text-align:center;overflow-wrap:break-word}\
-div:where(&) .map button.main:is(*,:hover){border-color:var(--ap-acc)}\
-div:where(&) .map button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-acc)}\
-& .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:var(--ap-bg);color:var(--ap-mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}\
-& .edge.on{color:var(--ap-ink)}\
-& .lv{display:block;font-size:13px;line-height:17px;color:var(--ap-mu);text-wrap:balance}\
-div:where(&) .map.exam button.main:is(*,:hover){border-color:var(--ap-line);font-size:17px;line-height:22px;font-weight:600}\
-div:where(&) .map.exam button.solid:is(*,:hover){border:2px solid var(--ap-acc)}\
-div:where(&) .map.exam button[aria-pressed=true]:is(*,:hover){border:2px solid var(--ap-ink)}\
+| .map button.node:is(*,:hover){position:absolute;left:0;top:0;width:max-content;?12px;background:~card);font-size:14px;line-height:18px;padding:9px 12px;text-align:center;overflow-wrap:break-word}\
+| .map button.main:is(*,:hover){border-color:~acc)}\
+| .map button[aria-pressed=true]:is(*,:hover){border:2px solid ~acc)}\
+& .edge{position:absolute;left:0;top:0;width:max-content;padding:1px 4px;background:~bg);color:~mu);font-size:12px;line-height:15px;text-align:center;overflow-wrap:break-word}\
+& .edge.on{color:~ink)}\
+& .lv{display:block;font-size:13px;line-height:17px;color:~mu);text-wrap:balance}\
+| .map.exam button.main:is(*,:hover){border-color:~line);font-size:17px;line-height:22px;font-weight:600}\
+| .map.exam button.solid:is(*,:hover){border:2px solid ~acc)}\
+| .map.exam button[aria-pressed=true]:is(*,:hover){border:2px solid ~ink)}\
 & .map.exam .edge{font-size:13px}\
 & .count{margin:0 0 10px}\
 & .cross:not(:empty){margin-top:12px}\
-& .why{border:1px solid var(--ap-line);border-radius:16px;padding:10px 16px;margin-top:14px}\
-& .why .then{color:var(--ap-mu);font-size:13.5px;line-height:20px}\
-div:where(&) :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}\
+& .why{border:^;?16px;padding:10px 16px;margin-top:14px}\
+& .why .then{color:~mu);font-size:13.5px;line-height:20px}\
+| :is(.why,.mnem) h3{font-size:15px;line-height:22px;font-weight:600}\
 & .device{font-size:20px;line-height:30px;font-weight:300}\
 & .mn{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:24px}\
-div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:1px solid var(--ap-line)}\
-& .mn li b{flex:none;width:24px;font-weight:600;color:var(--ap-mu);font-variant-numeric:tabular-nums}\
+| .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37px;border-bottom:^}\
+& .mn li b{flex:none;width:24px;font-weight:600;color:~mu);font-variant-numeric:tabular-nums}\
 & .mn.words li b{width:72px;overflow-wrap:anywhere}\
-& .mn li.now{border-bottom-color:var(--ap-acc);background:var(--ap-card)}\
-& .mn li.now :is(b,em){color:var(--ap-acc)}\
-& .mn :is(em,small){font-style:normal;color:var(--ap-mu);font-size:13px}\
+& .mn li.now{border-bottom-color:~acc);background:~card)}\
+& .mn li.now :is(b,em){color:~acc)}\
+& .mn :is(em,small){font-style:normal;color:~mu);font-size:13px}\
 & .ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\
 & .ask input{flex:1 1 170px;min-width:0}\
 & .work .list>div{display:flex;justify-content:space-between;gap:16px}\
-& .work .how{display:block;color:var(--ap-mu);font-size:13.5px}\
+& .work .how{display:block;color:~mu);font-size:13.5px}\
 & .work .val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}\
-& .box{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}\
+& .box{border:^;?16px;padding:12px 16px;margin-top:14px}\
 & .graph{margin:0 0 14px}\
 & .plot{position:relative}\
 & .plot svg{display:block}\
-& .gl{position:absolute;left:0;top:0;width:max-content;max-width:130px;padding:0 3px;border-radius:4px;background:var(--ap-bg);font-size:12px;line-height:15px;text-align:center}\
+& .gl{position:absolute;left:0;top:0;width:max-content;max-width:130px;padding:0 3px;?4px;background:~bg);font-size:12px;line-height:15px;text-align:center}\
 & .xname{text-align:right}\
 & .legend svg{vertical-align:middle}\
 & .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}\
-& .about{border:1px solid var(--ap-line);border-radius:16px;padding:12px 16px;margin-top:14px}\
+& .about{border:^;?16px;padding:12px 16px;margin-top:14px}\
 & .plan{margin-top:20px}\
 & .plan h3{font-size:17px;line-height:22px;font-weight:600;margin:0 0 8px}\
-& .plan .days{border:1px solid var(--ap-line);border-radius:16px;padding:0 16px}\
-& .plan .day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;padding:6px 0;border-top:1px solid var(--ap-line)}\
+& .plan .days{border:^;?16px;padding:0 16px}\
+& .plan .day{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;padding:6px 0;border-top:^}\
 & .plan .day:first-child{border-top:0}\
 & .plan .day>b{font-weight:600;line-height:20px;padding:12px 0;overflow-wrap:break-word}\
 & .plan .day>div{display:flex;flex-wrap:wrap;column-gap:20px}\
-& .plan .day button{border:0;border-radius:4px;padding:0;text-align:left;color:var(--ap-acc);overflow-wrap:break-word}\
+& .plan .day button{border:0;?4px;padding:0;text-align:left;color:~acc);overflow-wrap:break-word}\
 @media (max-width:520px){& .plan .day{grid-template-columns:minmax(0,1fr)}& .plan .day>b{padding:8px 0 0}}\
 & canvas{display:block;max-width:100%}\
 & .stage{position:relative;margin:0 0 4px}\
-& .stage canvas{width:100%;border-radius:16px;touch-action:pan-y;cursor:grab}\
-& pre{display:block;max-width:100%;margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;text-align:left;background:var(--ap-card);border:1px solid var(--ap-line);border-radius:10px;font:400 13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ap-ink)}\
+& .stage canvas{width:100%;?16px;touch-action:pan-y;cursor:grab}\
+& pre{display:block;max-width:100%;margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;text-align:left;background:~card);border:^;?10px;font:400 13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;color:~ink)}\
 & pre code{font:inherit;background:none;padding:0;white-space:pre}\
-& code{font:400 .92em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--ap-card);border-radius:4px;padding:1px 4px;white-space:pre-wrap;letter-spacing:0}\
+& code{font:400 .92em ui-monospace,SFMono-Regular,Consolas,monospace;background:~card);?4px;padding:1px 4px;white-space:pre-wrap;letter-spacing:0}\
 & .given{margin:0 0 14px;min-width:0}\
 & .passage{line-height:24px}\
 & .tbl{overflow-x:auto}\
 & table{border-collapse:collapse;color:inherit;font-size:14px;overflow-wrap:normal}\
-& th,& td{border:1px solid var(--ap-line);padding:6px 10px;text-align:left;vertical-align:top}\
-& th{background:var(--ap-card);font-weight:600}\
-& .opts>*,& .flip>*,& .tx{min-width:0;max-width:100%}\
-& .l3{position:absolute;transform:translate(-50%,-50%);background:var(--ap-bg);color:var(--ap-ink);border:1px solid var(--ap-line);border-radius:999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}\
-& .l3.col{transform:none;white-space:normal;width:max-content;text-align:center;border-radius:11px;transition:left .25s,top .25s,opacity .2s}\
+& th,& td{border:^;padding:6px 10px;text-align:left;vertical-align:top}\
+& th{background:~card);font-weight:600}\
+& .opts>*,& .tx{min-width:0;max-width:100%}\
+& .l3{position:absolute;transform:translate(-50%,-50%);background:~bg);color:~ink);border:^;?999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}\
+& .l3.col{transform:none;white-space:normal;width:max-content;text-align:center;?11px;transition:left .25s,top .25s,opacity .2s}\
 & .l3.far,& .leads .far{opacity:.4}\
-& .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:var(--ap-line);stroke:var(--ap-line)}\
+& .leads{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;fill:~line);stroke:~line)}\
 & .in{animation:ap-in .24s cubic-bezier(.2,.7,.2,1)}\
 @keyframes ap-in{from{opacity:0;transform:translateY(8px)}}\
 @media (max-width:520px){& .mn{grid-template-columns:minmax(0,1fr);grid-template-rows:none!important;grid-auto-flow:row}}\
 @media (max-width:480px){& {padding:14px 14px 16px}& .q{font-size:18px;line-height:26px}}\
 @media (prefers-reduced-motion:reduce){& *{animation:none!important;transition:none!important}}
-`.replace(/__HOST__/, HOST_NAMES).replace(/&/g, "#apto-card");
+`.replace(/__HOST__/, HOST_NAMES).replace(/\^/g, "1px solid ~line)").replace(/~/g, "var(--ap-").replace(/\|/g, "div:where(&)").replace(/\?/g, "border-radius:").replace(/&/g, "#apto-card");
 
   // ---------------------------------------------------------------- 3D
   // Loaded only when a drawing asks for it. One pinned module, so there is one THREE.
@@ -547,7 +622,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
   // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
   // and any other text field when the question points at "this code", "this passage" and the like. Never a field that gives the answer away.
-  const KNOWN = /^(no|mnemonic|steps|grade|essay|order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|graph|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|type|kind|id|difficulty|code|text|table|name)$/i;
+  const KNOWN = /^(no|mnemonic|steps|grade|essay|order|pairs|form|options|answers|draw|render|setup|visual|map|words|nodes|edges|graph|keeporder|q|question|prompt|choices|accept|why|hint|topic|svg|front|back|unit|tolerance|casesensitive|slide|blank|type|kind|id|difficulty|code|text|table|name)$/i;
   const GIVES_AWAY = /answer|correct|solution|explain|explanation|rationale|feedback|reason|reveal|key$/i;
   const CODE_LIKE = /code|snippet|program|script|listing/i;
   const PASSAGE_LIKE = /passage|context|stimulus|equation|formula|data|excerpt|source|scenario|output|input|graph|figure|description|example/i;
@@ -1029,7 +1104,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       return tool;
     }
     const front = textOf(raw.front);
-    if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back) } : look();
+    if (front) return textOf(raw.back) || base.why ? { ...base, kind: "flip", front, back: textOf(raw.back), sort: str(raw.kind), slide: str(raw.slide), blank: str(raw.blank), shown: raw.picture } : look();
 
     if (raw.choices == null && raw.order != null) {
       const steps = flat(raw.order).map(textOf).filter($yes);
@@ -2122,13 +2197,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       "Title: " + (str(data.topic) || about || "study") + "\nKind: " + kind + (lecture ? "\nLecture (sourceIds): " + lecture : "") + (course ? "\nClass (classId): " + course : "") + "\n" + out.join("\n") + record;
   };
 
-  const render = (data) => {
+  // `only`: the cards of a set to go over again, by their place in it.
+  const render = (data, only) => {
     if (drawn || !data || !$obj(data)) return;
     if (!D.body) { $on(D, "DOMContentLoaded", () => render(data)); return; }
     drawn = true;
     clearInterval(waiting);
     const root = rootNow();
     wipe(root);
+    root.className = "";
     el(root, "style").textContent = CSS;
     const styled = holdStyles();
 
@@ -2140,7 +2217,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     const toggle = button(head, "", "mode");
     const progressBox = el(root, "div", "prog");
     const progress = el(progressBox, "i");
-    const top = el(root, "div"), main = el(root, "div");
+    const top = el(root, "div"), main = el(root, "div", "nvd");
     // The item being asked, so its answer is not printed in any picture meanwhile.
     let current = null;
     veil(root, () => current);
@@ -2168,7 +2245,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const colors = PALETTE[dark ? "dark" : "light"];
       for (const k of Object.keys(colors)) root.style.setProperty("--ap-" + k, colors[k]);
       root.style.colorScheme = dark ? "dark" : "light";
-      root.className = dark ? "d" : "";
+      $flip(root, "d", dark);
       toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
         (dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>') +
         "</svg><span>" + (dark ? "Light" : "Dark") + "</span>";
@@ -2185,7 +2262,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
     // ---------- score and the one result line
     const marks = [], collectors = [];
-    let done = false, finishButton = null, told = 0, sig = null, about = clean(data.topic);
+    let keys = null, held_ = false, done = false, flash = false, ending = null, ended = null, finishButton = null, told = 0, sig = null, about = clean(data.topic);
     const setProgress = (n) => { progress.style.transform = "scaleX(" + $max(0, $min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
       if (!finishButton) finishButton = button(bar, "", "", () => finish());
@@ -2208,14 +2285,18 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     };
     // A half finished run of questions is kept with the chat, so closing it loses nothing.
     const keepQuiz = (fin) => {
-      const chat = W.openai;
+      const chat = W.openai, back = flash && done && !fin;
+      // A flashcard looked at again after the end.
+      if (back) fin = ended;
       // Nothing is kept before the questions are read.
       if (sig === null || !chat || !chat.setWidgetState || (done && !fin) || !items.length || collectors.length) return;
       remember("aptoQuiz_" + sig, {
         sig, at, told, fin, rc: items.map((item) => item.rc || 0),
         marks: marks.map(([topic, ok, of, tag]) => [topic, ok, of ? items.indexOf(of) : -1, tag]),
-        done: items.map((item) => (item.done ? 1 : 0)),
+        done: items.map((item) => (item.done || item.said ? 1 : 0)),
         tried: items.map((item) => item.tried || 0),
+        // A set of flashcards: which of its cards these are, and what was said of each, since two cards may share a topic.
+        ...(flash && { only, back, cards: items.map((item) => [item.done, item.ok, item.said]) }),
       });
     };
     const mark = (topic, ok, of, unoffered) => {
@@ -2245,7 +2326,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // A matching set among other kinds of question is one question, right only with every pair right; a card of
       // nothing but matching sets counts its pairs.
       const mixed_ = collectors.length || asked.some((item) => item.kind !== "match" && item.kind !== "mnemonic");
-      const rest = asked.filter((item) => !item.done && !(item.kind === "look" && item.part));
+      const rest = asked.filter((item) => !item.done && !item.said && !(item.kind === "look" && item.part));
       const sets = $map(), pairs = $set(), units = [];
       // In the order answered: which list and place, the kind, and whether a hint was opened. A crossword word is "b".
       const log = [];
@@ -2273,7 +2354,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       const listed = right.length + missed.length;
       const score = got + "/" + total;
       const stamp = str(again) || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
-      keepQuiz(stamp);
+      keepQuiz(ended = stamp);
       const write = (most) => {
         // A name never reads as one of the message's own sentences: an unseen mark breaks the words the reader looks for.
         const plainly = (t) => t.replace(/;/g, ",").replace(/(?=I got \d|Missed:|Right:|Question kinds|Run number|not answered|answers are listed)/g, "\u2060");
@@ -2290,10 +2371,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       while (line.length > 8000 && most > 8) line = write((most -= 8));
       top.hidden = true;
       bar.hidden = true;
+      held_ = main.contains(D.activeElement) || bar.contains(D.activeElement);
       main.innerHTML = end.innerHTML = "";
       progressBox.style.visibility = "";
       setProgress(1);
       const box = el(main, "div", "in");
+      if (flash) endOf(box, got + " of " + total);
+      else {
       el(box, "p", "meta", fmt(data.topic));
       el(box, "div", "score", got + " of " + total);
       // A topic both missed and got right is one row, under Missed, with its count.
@@ -2308,6 +2392,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
           const got_ = right.filter((x) => x === t).length;
           el(rows, "div", "", fmt(t) + (half.has(t) ? ' <span class="tag">' + got_ + " of " + (n + got_) + " right</span>" : n > 1 ? ' <span class="tag">' + n + " answers</span>" : pairs.has(t) ? ' <span class="tag">pair</span>' : ""));
         }
+      }
       }
       const note = el(box, "p", "note"), actions = el(box, "div", "bar");
       let failed = false;
@@ -2343,14 +2428,22 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       };
       // A finished card opened again shows its result, sends nothing by itself, and can be done again as new practice.
       if (!again) send();
-      else button(actions, "Go again", "quiet", () => {
-        remember("aptoQuiz_" + sig, null);
-        drawn = false;
-        render(data);
-      });
+      else if (!flash) button(actions, "Go again", "quiet", () => afresh());
       // The student may have closed ChatGPT's Send box: the same line, same attempt, can go again.
       if (again && memory()["aptoOut_" + sig] !== stamp) button(actions, "Send again", "quiet", send);
       else if (!failed) sent(actions, send);
+    };
+
+    // The whole card again, or only some of its cards: new practice, with a run number of its own.
+    const afresh = (some) => {
+      // The Workspace gives a run its number as the frame opens.
+      if (W.openai?.aptoKeep) return W.location.reload();
+      remember("aptoQuiz_" + sig, null);
+      keys = null;
+      drawn = false;
+      render(data, some);
+      const card = $one(root, ".flip");
+      if (card) quietFocus(card);
     };
 
     // After sending: said plainly, with a quiet way to do it once more.
@@ -3062,8 +3155,15 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
 
     // ---------- crossword
     if (data.unread) el(top, "p", "meta", data.unread + (data.unread > 1 ? " items" : " item") + " could not be read.");
-    const items = prepare(data);
+    let items = prepare(data);
     try { for (const c of JSON.stringify(data)) sig = (sig * 31 + c.charCodeAt(0)) | 0; } catch {}
+    // Closed while going over some of the cards: those are the ones it opens with.
+    const kept = memory()["aptoQuiz_" + sig];
+    only ||= kept?.only;
+    items = items.filter((item, i) => (item.no = i, !only || only.includes(i)));
+    // A set of flashcards and nothing else has the frame of its own: a count, a line a card, the card.
+    flash = !!items.length && items.every((item) => item.kind === "flip") && !data.words && !data.map && !data.graph && !data.draw && !data.unread;
+    $flip(root, "fs", flash);
     // A words item is a question of its own, though its words are scored one by one.
     const asked = items.filter((item) => item.kind !== "look" || item.words);
     // A card with no topic of its own takes its first item's, or the list's or essay's.
@@ -3174,7 +3274,7 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     if (data.words) safe(drawWords, data, el(top, "div", "part"));
 
     // ---------- questions and cards, one at a time
-    let at = 0, keys = null, held = null;
+    let at = 0, held = null, toEnd = null, pressed = null;
     // An item's own picture is built once, where it is first shown, and moved from there.
     const pictureOf = (item, slot) => {
       if (item.part) { $add(slot, item.part); return; }
@@ -3393,18 +3493,44 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       if (item.kind === "flip") {
         if (item.q) el(box, "p", "q", fmt(item.q));
         own_();
-        const card = button(box, "<span>" + fmt(item.front) + "</span>", "flip", () => {
-          card.onclick = null;
-          item.seen = true;
-          el(card, "span", "back in", fmt(item.back));
-          if (item.why) el(card, "span", "back in", fmt(item.why));
-          wipe(act);
-          const rate = (label, cls, ok) => button(act, label, cls, () => { settle(ok); next(); });
-          const got = rate("Got it", "go", true), still = rate("Still learning", "", false);
-          keys = { pick: (n) => [still, got][n], enter: got };
-          quietFocus(got);
-        });
-        keys = { pick: () => null, enter: card };
+        const { sort, slide, shown } = item, gapped = item.blank && /_{3,}/.test(item.front);
+        // A fill-in's blank is a line on the question side and its words on the answer side.
+        const front = (word) => (gapped ? item.front.split(/_{3,}/).map(fmt).join(word) : fmt(item.front));
+        const div = (text, cls) => (text ? "<div class='" + cls + "'>" + text + "</div>" : ""), say = (text) => div(text, "tip");
+        const size = (text) => "w" + (text.length > 240 ? " l" : text.length > 64 ? " m" : "");
+        const where = [fmt(data.topic), slide && "Slide " + esc(slide)].filter($yes).join(", "), tap = W.matchMedia?.("(hover:none)").matches ? "Tap to flip" : "<span class=t1>Tap to flip</span><span class=t2>Press Space to flip</span>";
+        const turn = icon("M15.6 8.2A5.8 5.8 0 0 0 5 6.6M4.6 3.8v3h3M4.4 11.8A5.8 5.8 0 0 0 15 13.4M15.4 16.2v-3h-3");
+        const fc = el(box, "div", "fc"), card = el(fc, "div", "flip"), num = ui.to ? $String(items.indexOf(item) + 1).padStart(2, "0") : "";
+        card.tabIndex = 0;
+        $attr(card, "role", "button");
+        // Both sides stand in one place, so nothing moves when the answer comes. The model itself is not drawn here: its name, and the part's name with the answer, are said in words.
+        card.innerHTML = "<div class=hd><p class=lab></p><p class=num>" + num + "</p></div><div class=md><p class='lab inl'></p><div class=two>" +
+          div(div(front("<span class=gap role=img aria-label=blank></span>"), size(item.front)) + say(shown?.model && "apto 3D model: " + esc(shown.model)), "face") +
+          div((gapped ? div(front("<u>" + fmt(item.blank) + "</u>"), "w m") : "") + div(fmt(item.back), gapped ? "w s" : size(item.back)) + div(fmt(item.why), "w s") + say(shown?.part && "Marked: " + esc(shown.part)), "face back") +
+          "</div><p class=tip>" + turn + "<span>" + tap + "</span></p></div><p class=ft>" + where + "</p><div class=tp><i>" + turn + "</i><span>" + tap + "</span></div>";
+        const faces = $all(card, ".face"), labels = $all(card, ".lab"), kind = gapped ? "Fill-in" : { term: "Term", long_answer: "Long answer" }[sort || (/^([^\s.?!]+\s?){1,3}$/.test(item.front) && "term")] || "Question";
+        const row = el(fc, "div", "ans"), rate = (label, cls, ok) => {
+          const b = button(row, label, cls + (item.done && item.ok !== ok ? " not" : ""), () => { settle(ok); next(); });
+          $attr(b, $PRESSED, $String(!!item.done && item.ok === ok));
+          return b;
+        };
+        const still = rate("Still learning", "", false), got = rate(icon("m5 10.5 3.2 3.2L15 6.8") + "Got it", "got", true);
+        // A card in a map's own quiz has no card before or after it.
+        const [left, right] = ui.to ? foot(fc, where, ui.to(-1), ui.to(1), done && items[items.length - 1] === item) : [];
+        let over = false;
+        const draw = () => {
+          // The first answer counts: a card already answered can be looked at again, not answered again.
+          const asks = over && !item.done && !done;
+          $flip(card, "over", over);
+          $flip(row, "on", over);
+          $each(labels, (l) => $say(l, over ? "Answer" : kind));
+          $each(faces, (f, i) => $attr(f, "aria-hidden", $String(!!i !== over)));
+          still.disabled = got.disabled = !asks;
+          keys = { own: true, pick: (n) => (!asks ? null : n === 0 || n === 13 ? still : n === 1 || n === 10 ? got : null), enter: asks ? got : card, move: { " ": card, arrowleft: left, arrowright: right } };
+        };
+        card.onclick = () => { over = !over; item.seen = true; draw(); quietFocus(card); };
+        draw();
+        if (moved) quietFocus(card);
         hint();
         return;
       }
@@ -3597,6 +3723,70 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       hint();
     };
 
+    // The next item to answer from `i` on, then a flashcard passed over before it.
+    const after = (i) => {
+      const n = items.findIndex((item, k) => k >= i && !item.done), passed = items.findIndex((item) => item.kind === "flip" && !item.done);
+      return n >= 0 ? n : passed >= 0 ? passed : items.length;
+    };
+    // ---------- the frame of a set of flashcards
+    const icon = (d) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + d + '"/></svg>';
+    const knew = () => items.filter((item) => item.ok).length;
+    // A set opened again: which cards were known is read back from the answers kept.
+    const readBack = () => {
+      const rest = marks.slice();
+      for (const item of items) if (item.done && item.ok == null) {
+        const i = rest.findIndex((m) => m[0] === item.name);
+        if (i >= 0) item.ok = rest.splice(i, 1)[0][1];
+      }
+    };
+    // From the first card again. In the middle of a run the answers given stay as they were given: the first one of a card is the one apto gets.
+    const restart = () => {
+      if (done) return afresh();
+      $each(items, (item) => { item.said ||= item.done; item.done = false; item.ok = null; });
+      at = 0;
+      show(true);
+    };
+    const frame = (box, i) => {
+      readBack();
+      // The rest of a double press on the last answer presses nothing at the end.
+      const since = Date.now(), calm = (fn) => (i < 0 ? (e) => { if (e.detail < 2 && Date.now() - since > 350) fn(); } : fn);
+      const top_ = el(box, "div", "top"), many = items.length > 20;
+      const again = (row) => { const b = button(row, icon("M4.2 10a5.8 5.8 0 1 0 1.9-4.3M4 3.6v3.2h3.2"), "", calm(restart)); b.title = "Start the set over. What is saved stays saved."; $attr(b, $LABEL, b.title); };
+      const name = el(top_, "div", "ttl", icon("M6 6.5h9.5v9H6zM4 13V4h9") + "<p><b>" + (fmt(data.topic) || "Flashcards") + "</b>Flashcards</p><i class=r></i>");
+      again(name);
+      const row = el(top_, "div", "cnt", "<p>" + (i < 0 ? "End of the set" : "Card " + (i + 1) + " of " + items.length) + "</p><p class=r>" + knew() + " of " + items.length + " got it</p>");
+      again(row);
+      el(top_, "div", "segs" + (many ? " many" : ""), items.map((item, k) => "<i class=" + (k === i ? "now" : item.ok ? "y" : item.ok === false ? "n" : "o") + "></i>").join(""));
+      return calm;
+    };
+    const foot = (box, where, back, on, last) => {
+      const nav = el(box, "div", "nv");
+      const prev = button(nav, icon("m12.5 5.5-4.5 4.5 4.5 4.5") + "<span>Previous</span>", "prev", back);
+      el(nav, "p", "wh", where);
+      const next = button(nav, "<span>Next</span>" + icon("m7.5 5.5 4.5 4.5-4.5 4.5"), "nx", on);
+      $attr(prev, $LABEL, "Previous card");
+      $attr(next, $LABEL, last ? "To the end of the set" : "Next card");
+      prev.disabled = !back;
+      next.disabled = !on;
+      return [prev, next];
+    };
+    const endOf = (box, first) => {
+      const calm = frame(box, -1);
+      ending = box;
+      const all = items.length, got = knew(), left = all - got, fc = el(box, "div", "fc"), one = left === 1;
+      const card = el(fc, "div", "flip fin_", "<div class=md><p class=w>" + (left ? "You got " + got + " of " + all : "You got all " + all) + "</p>" + (left ? "<p class=tip>" + (one ? "One card is" : left + " cards are") + " still to learn.</p>" : "") + "</div><p class=ft>" + (items.some((item) => item.said) ? "apto keeps the first answers: " + first + "." : "") + "</p>");
+      card.tabIndex = -1;
+      const row = el(fc, "div", "ans on");
+      if (left && !W.openai?.aptoKeep) button(row, one ? "Go over that one" : "Go over the " + left, "", calm(() => afresh(items.filter((item) => !item.ok).map((item) => item.no))));
+      else el(row, "i");
+      button(row, "Start over", "got", calm(() => afresh()));
+      const [prev] = foot(fc, fmt(data.topic), calm(() => { at = items.length - 1; show(true); }));
+      toEnd = () => {
+        keys = { own: true, pick: () => null, move: { arrowleft: prev } };
+        if (held_) quietFocus(card);
+      };
+      toEnd();
+    };
     const show = (moved) => {
       keepQuiz();
       const item = items[at], last = at === items.length - 1;
@@ -3613,10 +3803,11 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       // A words item may be named after one of its words; the heading must not give it away.
       const heading = data.topic || (item.words && !list(item.words).some((w) => w && same(w.word, item.topic)) ? item.topic : "");
       const meta = [fmt(heading), count].filter($yes).join(" · ");
-      if (meta) el(box, "p", "meta", meta);
+      if (flash) frame(box, at);
+      else if (meta) el(box, "p", "meta", meta);
       if (pictured && !item.live && item.kind !== "look") pictureOf(item, box);
       $each(item.blocks, (b) => showBlock(box, b));
-      const next = () => { at++; if (at < items.length) show(true); else finish(); };
+      const next = () => { at = after(at + 1); if (at < items.length) show(true); else finish(); };
       const onward = () => {
         // Nothing was asked and nothing was marked, so there is nothing to finish.
         if (last && !asked.length && !marks.length && !collectors.length) return;
@@ -3627,11 +3818,20 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       };
       const settle = (ok) => {
         item.done = true;
+        item.ok = ok;
         setProgress((at + 1) / items.length);
-        return mark(item.name, ok);
+        return item.said ? -1 : mark(item.name, ok);
       };
       ask(item, {
-        box, act, settle, onward, next,
+        box, act, settle, onward, next, left: items.length - 1 - at,
+        // Where an arrow leads from a flashcard. The Workspace keeps only how far a card came, so there an unanswered card is not passed over.
+        to: (way) => {
+          const near = at + way, seen = items[near]?.kind === "flip" && (way < 0 || items[near].done);
+          // The set is over: its cards can be looked at again, up to the end and back.
+          if (done) return near < 0 ? null : () => { at = near; if (near < items.length) show(true); else { keepQuiz(ended); wipe(main); $add(main, ending); held_ = true; toEnd(); } };
+          const to = seen ? near : way < 0 || (!item.done && W.openai?.aptoKeep) ? at : after(near);
+          return to !== at && to < items.length ? () => { at = to; show(true); } : null;
+        },
         own: () => { if (pictured && (item.live || item.kind === "look")) pictureOf(item, box); },
         seen: () => setProgress((at + 1) / items.length),
         pairs: (oks) => {
@@ -3649,12 +3849,31 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       }, moved);
     };
 
+    // Space on a card gives the press a click gives: in on the way down, turned on the way up. Another key meanwhile calls it off.
+    const letGo = () => { const b = pressed; pressed = null; b?.removeAttribute("data-press"); return b; };
+    $on(D, "keyup", (e) => { if (e.key === " " && pressed) { $stop(e); const b = letGo(); if (b.isConnected) b.click(); } });
+    $on(W, "blur", letGo);
+    const shape = () => $flip(root, "tall", flash && W.openai?.displayMode === "fullscreen" && root.clientWidth <= 552 && W.innerHeight >= 632);
+    $on(W, "openai:set_globals", shape);
+    $on(W, "resize", shape);
+    shape();
+
     // 1 to 9 or A to I picks, Enter goes on. A focused button or box already handles its own Enter.
     $on(D, "keydown", (e) => {
       const tag = e.target.tagName;
-      if (done || !keys || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      if ((done && !keys?.own) || !keys || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
       const k = $low(e.key);
       let b = null;
+      // A flashcard's keys are its own only while the focus is in the card. One held down counts once.
+      if (keys.own) {
+        const press = keys.move[k];
+        // Space on a button is that button's own.
+        if (!root.contains(e.target) || (k === " " && (e.shiftKey || tag === "BUTTON"))) return;
+        if (press || e.repeat) $stop(e);
+        if (!e.repeat) letGo();
+        if (press && !e.repeat) { if (k === " ") $attr(pressed = press, "data-press", ""); else press.click(); }
+        if (press || e.repeat) return;
+      }
       if (k === "enter") {
         if (tag === "BUTTON") return;
         b = keys.enter || $one(act, ".go");
@@ -3663,12 +3882,13 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
     });
 
     // Reopened half way: the answers given are put back and the card goes on at the first question not answered.
-    const kept = memory()["aptoQuiz_" + sig];
     if (items.length && !collectors.length && kept && kept.sig === sig) {
       marks.push(...kept.marks.map(([topic, ok, of, tag]) => [topic, ok, items[of], tag]));
       told = kept.told;
       $each(items, (item, i) => { item.done = !!kept.done[i]; item.tried = kept.tried[i] || item.tried; item.rc = kept.rc?.[i]; });
-      for (at = kept.at; at < items.length && items[at].done;) at++;
+      // The card on screen, answered or not. A set kept before 1.3.0 goes on at the first card not answered.
+      if (kept.cards) { at = kept.at; $each(items, (item, i) => { [item.done, item.ok, item.said] = kept.cards[i]; }); }
+      else at = after(kept.at);
       if (marks.length) offerFinish("Finish now");
     }
     if (at && at >= items.length) {
@@ -3677,7 +3897,10 @@ div:where(&) .mn li{display:flex;gap:12px;margin:0;padding:7px 8px;min-height:37
       offerFinish("Finish", "go");
     } else if (items.length) safe(show, false);
     else if (!top.textContent && !$one(top, "svg,canvas,input,button")) el(main, "p", "note", "This card arrived without anything to show. Ask for it again.");
-    if (kept?.sig === sig && kept.fin) safe(finish, kept.fin);
+    if (kept?.sig === sig && kept.fin) {
+      safe(finish, kept.fin);
+      if (kept.back) { at = kept.at; safe(show, false); }
+    }
     // Nothing to answer means no Finish, so this is how the card gets saved. The Workspace's copy is already saved.
     const chat = W.openai;
     if (chat?.sendFollowUpMessage && !chat.aptoMark && (items.length || data.map || data.graph || data.draw) && (data.map || (!data.words && items.every((i) => i.kind === "look" && !i.words)))) {
