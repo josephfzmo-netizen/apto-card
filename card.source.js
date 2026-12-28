@@ -23,8 +23,8 @@
   const $attr = (node, name, value) => node.setAttribute(name, value), $get = (node, name) => node.getAttribute(name);
   const $low = (text) => text.toLowerCase(), $cls = (node, name) => node.classList.add(name);
   const $on = (node, type, fn, how) => node.addEventListener(type, fn, how), $add = (node, child) => node.appendChild(child);
-  const $PRESSED = "aria-pressed", $LABEL = "aria-label", $SVG = "http://www.w3.org/2000/svg", $stop = (event) => event.preventDefault();
-  const $rect = (node) => node.getBoundingClientRect(), $join = (rows) => rows.join(""), $flip = (node, name, on) => node.classList.toggle(name, on);
+  const $PRESSED = "aria-pressed", $LABEL = "aria-label", $SVG = "http://www.w3.org/2000/svg", $stop = (event) => event.preventDefault(), $capitals = (text) => text.normalize("NFC").toUpperCase(), $letters = (text) => $capitals(text).replace(/[^\p{L}\p{N}]/gu, "");
+  const $rect = (node) => node.getBoundingClientRect(), $flip = (node, name, on) => node.classList.toggle(name, on);
   const $all = (node, selector) => node.querySelectorAll(selector), $one = (node, selector) => node.querySelector(selector);
 
   // ---------------------------------------------------------------- the look (palette from look.ts; type, radii and motion from apto Craft)
@@ -124,8 +124,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 & .type input{flex:1 1 200px;min-width:0}\
 &{--ap-face:#f6f6f8;--ap-tile:#f6f6f8;--ap-hair:rgba(20,20,40,.07);--ap-ink2:#3d3d45}\
 &.d{--ap-face:#34343a;--ap-tile:rgba(255,255,255,.05);--ap-hair:rgba(255,255,255,.07);--ap-ink2:#c9c8d3}\
-&.fs{max-width:934px;?24px;padding:16px;--ap-ink:#0a0a0a!important;--ap-mu:#62626b!important;--ap-line:rgba(20,20,40,.14)!important;--ap-acc:#5b3fe0!important}\
-&.fs.d{--ap-bg:#232327!important;--ap-ink:#ececf1!important;--ap-mu:#9b98a8!important;--ap-line:rgba(255,255,255,.14)!important;--ap-acc:#a99bff!important}\
+&.fs{max-width:934px;?24px;padding:16px;--ap-ink:#0a0a0a!important;--ap-mu:#62626b!important;--ap-line:rgba(20,20,40,.14)!important;--ap-acc:#5b3fe0!important;--ap-face:#e7e3fd;--ap-edge:#d6d0fb}\
+&.fs.d{--ap-bg:#232327!important;--ap-ink:#ececf1!important;--ap-mu:#9b98a8!important;--ap-line:rgba(255,255,255,.14)!important;--ap-acc:#a99bff!important;--ap-face:#3a3554;--ap-edge:~face)}\
 &.fs .in{animation:none}\
 &.fs>.head,&.fs>.prog,&:not(.tall) .top .ttl,& .fc :is(.hd,.tp){display:none}\
 & .fc{container-type:inline-size}\
@@ -173,6 +173,11 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 & .ans svg{width:16px;height:16px;stroke-width:2.2}\
 & .ans .got{background:~ink);border-color:~ink);color:~bg)}\
 & .ans .not{opacity:.36}\
+&.fs .segs{--ap-line:~face)}\
+&.fs .flip{--ap-mu:~acc);--ap-line:~edge)}\
+&.fs :is(.tp i,.ans button){border-color:#a99bff}\
+&.fs .ans button{color:~acc)}\
+&.fs .ans .got{background:~acc);border-color:~acc);color:~on)}\
 & .nv{display:flex;align-items:center;height:44px;margin-top:12px!important}\
 & .nv .prev{padding-left:14px}& .nv .nx{padding-right:12px}\
 & .nv :disabled{opacity:.35;color:~mu)}& .nv .prev:disabled{background:~tile)}\
@@ -284,7 +289,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 & .work .list>div{display:flex;justify-content:space-between;gap:16px}\
 & .work .how{display:block;color:~mu);font-size:13.5px}\
 & .work .val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}\
-& .box{border:^;?16px;padding:12px 16px;margin-top:14px}\
+& .box,& .about{border:^;?16px;padding:12px 16px;margin-top:14px}\
 & .graph{margin:0 0 14px}\
 & .plot{position:relative}\
 & .plot svg{display:block}\
@@ -292,7 +297,6 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 & .xname{text-align:right}\
 & .legend svg{vertical-align:middle}\
 & .ctl{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-variant-numeric:tabular-nums}\
-& .about{border:^;?16px;padding:12px 16px;margin-top:14px}\
 & .plan{margin-top:20px}\
 & .plan h3{font-size:17px;line-height:22px;font-weight:600;margin:0 0 8px}\
 & .plan .days{border:^;?16px;padding:0 16px}\
@@ -1282,11 +1286,11 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       // ChatGPT's own drawing stays unless it is certainly broken: 1 is a short, 2 a gap.
       const broken = raw.svg && shorted(raw.svg, ohms, asked, series);
       if (raw.draw || raw.svg && !(broken === 1 ? old : broken === 2 && sure)) return "";
-      const volts = /(\d+(?:\.\d+)?) *V\b/.exec(asked), end = 40 + 80 * ohms.length;
-      if (series) return art(end + 60, '<path d="M40 55V20H' + end + 'V110H40V75M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery")) +
+      const volts = /(\d+(?:\.\d+)?) *V\b/.exec(asked), end = 40 + 80 * ohms.length, cell = 'M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery"));
+      if (series) return art(end + 60, '<path d="M40 55V20H' + end + 'V110H40V75' + cell +
         ohms.map((r, i) => { const x = 80 + 80 * i; return '<rect x="' + x + '" y="12" width="40" height="16" fill="var(--bg,#fff)"/>' + label(x + 20, 46, r + " \u03a9"); }).join(""));
       // The battery sits in the left side; the top and bottom wires meet only through the resistors.
-      return art(end + 60, '<path d="M40 55V20H' + end + 'M40 75V110H' + end + 'M28 55H52M34 75H46"/>' + label(40, 125, (volts ? volts[1] + " V" : "Battery")) +
+      return art(end + 60, '<path d="M40 55V20H' + end + 'M40 75V110H' + end + cell +
         ohms.map((r, i) => { const x = 120 + 80 * i; return '<path d="M' + x + ' 20V45M' + x + ' 85V110"/><rect x="' + (x - 8) + '" y="45" width="16" height="40"/>' + label(x + 32, 69, r + " \u03a9"); }).join(""));
     }
     // The degrees said beside an angle word, never degrees C or F.
@@ -1590,23 +1594,23 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     item.choices.every((c) => YES_NO.test($trim(c))) || item.choices.some((c) => YES_NO.test($trim(c)) && item.choices.length < 4) ||
     item.choices.every((c) => ORDERED.test(c)) ||
     [...item.choices, item.q, item.why, item.hint, ...(item.whyNot || [])].some((text) => BY_PLACE.some((rule) => rule.test(text)));
-  const shuffle = (item, random) => {
-    const order = item.choices.map((c, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
+  // The row itself, in another order.
+  const jumble = (row, random) => {
+    for (let i = row.length - 1; i > 0; i--) {
       const j = $floor(random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
+      [row[i], row[j]] = [row[j], row[i]];
     }
+    return row;
+  };
+  const shuffle = (item, random) => {
+    const order = jumble(item.choices.map((c, i) => i), random);
     item.choices = order.map((i) => str(item.choiceText[i]));
     item.right = item.right.map((i) => order.indexOf(i));
     if (item.whyNot) item.whyNot = order.map((i) => item.whyNot[i]);
   };
   // Shuffled, and never already solved.
   const mixed = (texts, random) => {
-    const out = [...texts];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = $floor(random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
+    const out = jumble([...texts], random);
     for (let n = 1; n < out.length && out.every((t, i) => t === texts[i]); n++) $push(out, out.shift());
     return out;
   };
@@ -1748,7 +1752,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         const kept = [...word].length <= 6 && new RegExp("(?<!\\p{L})" + word.replace(/[^\p{L}\p{N} ]/gu, "") + "(?!\\p{L})", "u").test(elsewhere);
         topic = all && shouted(word) && !kept ? word.charAt(0) + word.slice(1).toLowerCase() : word;
       }
-      return { a: word.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""), clue: str(w.clue).replace(/^\s*\d{1,2}[.)]\s+/, ""), topic };
+      return { a: $letters(word), clue: str(w.clue).replace(/^\s*\d{1,2}[.)]\s+/, ""), topic };
     }).filter((w) => w.a);
   };
 
@@ -1831,7 +1835,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const size = ranks.reduce((sum, rank) => sum + rank.length, 0);
     for (let start = 0; start < $max(1, $min(24, $floor(1200 / size))) && fewest > 0; start++) {
-      if (start) for (const rank of ranks) for (let i = rank.length - 1; i > 0; i--) { const j = $floor(random() * (i + 1)); [rank[i], rank[j]] = [rank[j], rank[i]]; }
+      if (start) for (const rank of ranks) jumble(rank, random);
       for (let pass = 0; pass < (size > 200 ? 4 : 10); pass++) {
         const downward = !(pass % 2);
         for (let k = 1; k < ranks.length; k++) {
@@ -2359,7 +2363,6 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const left = ran ? ran[1] : mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? unsaid(item) : 1), 0) : rest.reduce((sum, item) => sum + unsaid(item), 0);
       const unit = (!mixed_ ? (rest.every((item) => item.kind === "match") ? "pair" : "name") : rest.every((item) => item.kind === "flip") ? "card" : rest.every((item) => item.kind === "steps") ? "step" : rest.every((item) => item.kind === "mnemonic") ? "name" : "question") + (left > 1 ? "s" : "");
       const got = units.filter((ok) => ok).length, total = units.length + left;
-      const score = got + "/" + total;
       const stamp = str(again) || ran?.[0] || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
       if (flash) ran ||= [stamp, left];
       keepQuiz(stamp);
@@ -3214,7 +3217,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       if (room >= 620 && grid_.placed.length) grid.style.width = $min(cols * 36, $max(cols * 28, room - 260)) + "px";
       const inputs = {};
       let way = 0, tapped = null;
-      const typed = (w) => w.at.map((i) => i.value.normalize("NFC").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "")).join("");
+      const typed = (w) => w.at.map((i) => $letters(i.value)).join("");
       const full = (w) => typed(w).length >= w.a.length;
       const count = () => { if (!items.length) setProgress(all.filter(full).length / all.length); };
       const step = (r, c, d, by) => {
@@ -3292,7 +3295,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       }
       // With questions below, the grid keeps its own row; alone, one row holds Check answers and Finish.
       button(inline || items.length ? el(part, "div", "bar") : act, "Check answers", "", () => {
-        for (const i of $all(box, "input")) i.className = !i.value ? "" : i.value.normalize("NFC").toUpperCase() === i.dataset.a ? "ok" : "no";
+        for (const i of $all(box, "input")) i.className = !i.value ? "" : $capitals(i.value) === i.dataset.a ? "ok" : "no";
       });
       // An unfinished word is never saved as missed, and still counts in the total.
       $push(collectors, () => all.map((w) => [w.topic, full(w) ? typed(w) === w.a : null]));
@@ -3424,7 +3427,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 
     // One step at a time: the first try at each step is the answer apto keeps.
     const work = (item, ui) => {
-      const { box, onward, settle } = ui, n = item.list.length;
+      const { box, onward } = ui, n = item.list.length;
       $each(item.given, (g) => el(box, "p", "meta", fmt(g)));
       const at_ = el(box, "div", "work");
       let k = item.tried || 0, msg = "", hinted = false, typed_ = "", wrong = 0;
