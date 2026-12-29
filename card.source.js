@@ -178,10 +178,12 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 &.fs :is(.tp i,.ans button){border-color:#a99bff}\
 &.fs .ans button{color:~acc)}\
 &.fs .ans .got{background:~acc);border-color:~acc);color:~on)}\
-& .nv{display:flex;align-items:center;height:44px;margin-top:12px!important}\
-& .nv .prev{padding-left:14px}& .nv .nx{padding-right:12px}\
-& .nv :disabled{opacity:.35;color:~mu)}& .nv .prev:disabled{background:~tile)}\
-& .wh{flex:1;visibility:hidden;text-align:center}\
+& .nv{display:grid;grid-template-columns:44px 1fr 44px;gap:14px;align-items:center;min-height:46px;margin-top:12px!important}\
+& .nv>button{padding:0;border:1px solid rgba(140,136,160,.38);?99px}\
+& .nv :disabled{opacity:.35;color:~mu)}\
+& :is(.wh,.xh){grid-area:1/2;visibility:hidden;text-align:center}\
+& .xh{font-weight:500;font-size:15px;line-height:21px;color:~ink);text-wrap:balance}& .hp .xh{visibility:visible}&:has(.hp)>.bar:has(.fin){visibility:hidden}\
+& .xh button{margin:0 auto}& .xh button:not(:hover){color:~mu)}\
 &.fs>div:has(.nv)+.bar{position:relative;width:max-content;height:44px;margin:-44px auto 0;gap:0}\
 &.fs>.bar button{border:0;padding:8px 10px!important;color:~mu)}\
 @container (min-width:520px){& .flip{min-height:330px;padding:28px 40px 20px}& .fc .lab{font-size:13px}& .ans button{height:48px}}\
@@ -192,16 +194,15 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 &.tall .flip{min-height:0;padding:16px 18px 18px;border:^}\
 &.tall .top .ttl{display:flex;height:52px;margin-bottom:2px;line-height:18px;font-size:13.5px}\
 &.tall .top .ttl b{display:block;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em;color:~ink)}\
-&.tall .top .cnt{margin-right:0}&.tall .cnt button,&.tall .flip:not(.fin_) :is(.inl,.md>.tip,.ft),&.tall .nv span{display:none}\
+&.tall .top .cnt{margin-right:0}&.tall .cnt button,&.tall .flip:not(.fin_) :is(.inl,.md>.tip,.ft){display:none}\
 &.tall .fc .hd{display:flex;justify-content:space-between;width:100%}\
 &.tall .fc .lab{font-size:12.5px}\
 &.tall .w:not(.s,.l){font-size:clamp(23px,8cqi,34px);line-height:1.24}\
 &.tall .w.m:not(.s,.l){font-size:clamp(17px,5.4cqi,22px);line-height:1.42}\
 &.tall .fc .tp{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;line-height:20px;color:~mu)}\
 & .tp i{display:grid;place-items:center;width:44px;height:44px;border:^;?99px}\
-&.tall .nv{height:auto;margin-top:14px!important;padding-top:12px;border-top:1px solid ~hair)}\
-&.tall .nv button{width:44px;padding:0}&.tall .nv .prev{background:~tile)}\
-&.tall .wh{visibility:visible}\
+&.tall .nv{margin-top:14px!important;padding-top:12px;border-top:1px solid ~hair)}\
+&.tall :not(.hp)>.wh{visibility:visible}\
 &.tall>div:has(.nv)+.bar{margin:4px auto 0}\
 @media (prefers-reduced-motion:reduce){& .fc *{transition:none!important;transform:none!important}}\
 & .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}\
@@ -1631,6 +1632,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       try {
         item = readItem(raw);
         if (item) {
+          item.row = i;
           // A number ChatGPT wrote that is the item's place in the list shows twice beside "n of N".
           item.q = unnumber(item.q, i + 1);
           if (item.front != null) item.front = unnumber(item.front, i + 1);
@@ -2057,7 +2059,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   };
 
   // ---------------------------------------------------------------- the card
-  let drawn = false, waiting;
+  // `sown`: the place and marks a changed set was written again with are used once, so starting over starts from nothing.
+  let drawn = false, sown = false, waiting;
   // What this page has written to the chat's memory, ahead of ChatGPT's own copy, which can arrive late. Each card has keys of its own.
   let mine = {};
   const memory = () => ({ ...W.openai?.widgetState, ...mine });
@@ -2188,7 +2191,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     // With no total on the card, the message carries none of ChatGPT's own either.
     const noTotal = !mark && (first.grade || data.grade);
     const kind = first.grade || data.grade ? "graded essay" : str(data.activity).replace(/_/g, " ") || (map ? (list(map.days).length ? "study plan" : "concept map") : first.essay ? "essay helper" : data.graph ? "graph" : "study card");
-    for (const [k, v] of $pairs(data)) if (!/^(activity|topic|map|seed|keepOrder|saved|lecture|lectureId|draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, 0);
+    for (const [k, v] of $pairs(data)) if (!/^(activity|topic|map|seed|keepOrder|at|marks|run|saved|lecture|lectureId|draw|render|setup|visual|svg)$/i.test(k)) walk(v, k, 0);
     if (map) {
       for (const n of list(map.nodes).filter($yes)) {
         say(0, "Box " + str(n.id) + ": " + str(n.label));
@@ -2272,7 +2275,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 
     // ---------- score and the one result line
     const marks = past ? past[0] : [], collectors = [];
-    let keys = null, held_ = false, done = false, flash = false, ending = null, ran = past?.[1], soon = null, finishButton = null, told = 0, sig = null, about = clean(data.topic);
+    let keys = null, held_ = false, done = false, flash = false, ending = null, ran = past?.[1], runId, soon = null, finishButton = null, told = 0, sig = null, about = clean(data.topic);
     const setProgress = (n) => { progress.style.transform = "scaleX(" + $max(0, $min(1, n || 0)) + ")"; };
     const offerFinish = (label, cls) => {
       if (!finishButton) finishButton = button(bar, "", "", () => finish());
@@ -2363,7 +2366,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const left = ran ? ran[1] : mixed_ ? [...unreached].reduce((sum, item) => sum + (item.kind === "steps" ? item.list.length - item.tried : item.kind === "mnemonic" ? unsaid(item) : 1), 0) : rest.reduce((sum, item) => sum + unsaid(item), 0);
       const unit = (!mixed_ ? (rest.every((item) => item.kind === "match") ? "pair" : "name") : rest.every((item) => item.kind === "flip") ? "card" : rest.every((item) => item.kind === "steps") ? "step" : rest.every((item) => item.kind === "mnemonic") ? "name" : "question") + (left > 1 ? "s" : "");
       const got = units.filter((ok) => ok).length, total = units.length + left;
-      const stamp = str(again) || ran?.[0] || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
+      const stamp = str(again) || ran?.[0] || runId || ($Math.random().toString(36).slice(2) + "00000000").slice(0, 10);
       if (flash) ran ||= [stamp, left];
       keepQuiz(stamp);
       // The message over some of the answers, or nothing when it is more than apto reads: 20000 characters, 400 names a list, 400 kinds.
@@ -3547,21 +3550,26 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         const still = rate("Still learning", "", false), got = rate(icon("m5 10.5 3.2 3.2L15 6.8") + "Got it", "got", true);
         // A card in a map's own quiz has no card before or after it.
         const [left, right] = ui.to ? foot(fc, where, ui.to(-1), ui.to(1), done && items[items.length - 1] === item) : [];
+        // The hint stands between the arrows until the card is turned; there the set's own button takes its place.
+        const nav = $one(fc, ".nv"), help = nav && item.hint && el(nav, "div", "xh"), tell = () => { item.hinted = item.told = true; help.innerHTML = fmt(item.hint); };
+        if (help) $attr(help, "role", "status");
+        const bulb = help && (item.told ? tell() : button(help, icon("M7.5 14.5c0-2-2.5-3-2.5-6a5 5 0 0 1 10 0c0 3-2.5 4-2.5 6zM8 17.5h4") + "Show hint", "", () => { tell(); quietFocus(card); }));
         let over = false;
         const draw = () => {
           // The first answer counts: a card already answered can be looked at again, not answered again.
           const asks = over && !item.done && !done;
           $flip(card, "over", over);
           $flip(row, "on", over);
+          if (help) $flip(nav, "hp", !over);
           $each(labels, (l) => $say(l, over ? "Answer" : kind));
           $each(faces, (f, i) => $attr(f, "aria-hidden", $String(!!i !== over)));
           still.disabled = got.disabled = !asks;
-          keys = { own: true, pick: (n) => (!asks ? null : n === 0 || n === 13 ? still : n === 1 || n === 10 ? got : null), enter: asks ? got : card, move: { " ": card, arrowleft: left, arrowright: right } };
+          keys = { own: true, pick: (n) => (!asks ? null : n === 0 || n === 13 ? still : n === 1 || n === 10 ? got : null), enter: asks ? got : card, move: { " ": card, arrowleft: left, arrowright: right, h: over ? null : bulb } };
         };
         card.onclick = () => { over = !over; item.seen = true; draw(); quietFocus(card); };
         draw();
         if (moved) quietFocus(card);
-        hint();
+        if (!nav) hint();
         return;
       }
 
@@ -3753,9 +3761,11 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       hint();
     };
 
-    // The next item to answer from `i` on, then a flashcard passed over before it.
+    // What has one answer, so `marks` of a changed set can tell it; the parts of a problem, a matching set or a memory list are asked again.
+    const single = (item) => /^(flip|one|many|typed|order)$/.test(item.kind);
+    // The next item to answer from `i` on, then one passed over before it: a flashcard, or in a changed set the question that was changed.
     const after = (i) => {
-      const n = items.findIndex((item, k) => k >= i && !item.done), passed = items.findIndex((item) => item.kind === "flip" && !item.done);
+      const n = items.findIndex((item, k) => k >= i && !item.done), passed = items.findIndex((item) => !item.done && (item.kind === "flip" || (data.marks && single(item))));
       return n >= 0 ? n : passed >= 0 ? passed : items.length;
     };
     // ---------- the frame of a set of flashcards
@@ -3772,7 +3782,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     // From the first card again. In the middle of a run the answers given stay as they were given: the first one of a card is the one apto gets.
     const restart = () => {
       if (done) return afresh();
-      $each(items, (item) => { item.said ||= item.done; item.done = false; item.ok = null; });
+      $each(items, (item) => { item.said ||= item.done; item.done = item.told = false; item.ok = null; });
       at = 0;
       show(true);
     };
@@ -3791,9 +3801,9 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     };
     const foot = (box, where, back, on, last) => {
       const nav = el(box, "div", "nv");
-      const prev = button(nav, icon("m12.5 5.5-4.5 4.5 4.5 4.5") + "<span>Previous</span>", "prev", back);
+      const prev = button(nav, icon("m12.5 5.5-4.5 4.5 4.5 4.5"), "prev", back);
       el(nav, "p", "wh", where);
-      const next = button(nav, "<span>Next</span>" + icon("m7.5 5.5 4.5 4.5-4.5 4.5"), "nx", on);
+      const next = button(nav, icon("m7.5 5.5 4.5 4.5-4.5 4.5"), "nx", on);
       $attr(prev, $LABEL, "Previous card");
       $attr(next, $LABEL, last ? "To the end of the set" : "Next card");
       prev.disabled = !back;
@@ -3841,9 +3851,10 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const onward = () => {
         // Nothing was asked and nothing was marked, so there is nothing to finish.
         if (last && !asked.length && !marks.length && !collectors.length) return;
-        const b = button(act, last ? "Finish" : "Next", "go", next);
+        const end = data.marks ? after(at + 1) >= items.length : last;
+        const b = button(act, end ? "Finish" : "Next", "go", next);
         // One Finish on screen is enough.
-        if (last && finishButton) finishButton.hidden = true;
+        if (end && finishButton) finishButton.hidden = true;
         quietFocus(b);
       };
       const settle = (ok) => {
@@ -3920,7 +3931,22 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       if (kept.cards) { at = kept.at; $each(items, (item, i) => { [item.done, item.ok, item.said] = kept.cards[i]; }); ran = kept.ran; }
       else at = after(kept.at);
       if (marks.length && (!only || items.some((item) => item.done || item.said))) offerFinish("Finish now");
+    // A changed set written again: `at` is the place the student was at, from 1; `marks` 1, 0 or null for each item as written; `run` the run already sent.
+    // The Workspace keeps places of its own.
+    } else if (items.length && !collectors.length && !sown && !only && !W.openai?.aptoMark) {
+      for (const item of items) {
+        const said = /^(?:(1|true)|0|false)$/.exec(list(data.marks)[item.row]);
+        if (!said || !single(item)) continue;
+        item.done = true;
+        item.ok = !!said[1];
+        $push(marks, [item.name, item.ok, undefined, tagOf(item)]);
+      }
+      at = $max(0, $min(items.length, $round(+data.at) || 1) - 1);
+      if (!flash) at = after(at);
+      if (/^[a-z0-9]{10}$/.test(data.run)) runId = data.run;
+      if (marks.length) offerFinish("Finish now");
     }
+    sown = true;
     if (at && at >= items.length) {
       setProgress(1);
       el(main, "p", "note", "All answered.");
