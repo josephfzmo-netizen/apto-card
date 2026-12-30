@@ -884,8 +884,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   // Never two runs of blanks side by side: with three of them, 500 spaces in an answer took 20 seconds.
   const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}(?:\s*['’′]{1,2})?(?:\s*\(\s*[a-z]\s*\))?)\s*(?:=(?!=)|(?<=^\s*pH\s*)(?=\d))\s*(?=\S)/i;
   // ---- a number with its unit. "3.0 m/s", "3 meters per second" and "3 m s^-1" are one answer; 3 km/s is another.
-  const UNIT_NAMES = "percent|per cent|percentage|por ciento|pour ?cent=%;met(?:er|re|ro)=m;second[eo]?|sec|segundo=s;gram(?:me|o)?|gm=g;lit(?:er|re|ro)=L;newton=N;joule=J;watt=W;volt=V;amp(?:ere)?=A;hertz=Hz;pascal=Pa;mole=mol;molar=M;tesla=T;electron ?volt=eV;minute|minuto|min=min;hour|hr|heure|hora=h;day=d;year=yr;kelvin=K;ohm=Ω;calorie=cal;mile=mi;pound|lb=lb;foot|feet=ft;inch(?:es)?=in;degree=°;celsius=C;fahrenheit=F;dollar=$;euro=€"
-    .split(";").map((x) => x.split("=")).map(([names, short]) => [new RegExp("(?<!\\p{L})(kilo|centi|milli|micro|nano|pico|mega|giga|deci)?(?:" + names + ")s?(?!\\p{L})", "giu"), short]);
+  const UNIT_NAMES = "percent|per cent|percentage|por ciento|pour ?cent=%;met(?:er|re|ro)=m;second[eo]?|sec|segundo=s;gram(?:me?|[ao])?|gm=g;lit(?:er|re|ro)=L;newton=N;joule=J;watt=W;volt=V;amp(?:ere)?=A;hertz=Hz;pascal=Pa;mole=mol;molar=M;tesla=T;electron ?volt=eV;minute|minuto|min=min;hour|hr|heure|hora=h;day=d;year=yr;kelvin=K;ohm=Ω;calorie=cal;mile=mi;pound|lb=lb;foot|feet=ft;inch(?:es)?=in;degree=°;celsius=C;fahrenheit=F;dollar=$;euro=€"
+    .split(";").map((x) => x.split("=")).map(([names, short]) => [new RegExp("(?<!\\p{L})(kilo|centi|mill?i|micro|nano|pico|mega|giga|deci)?(?:" + names + ")s?(?!\\p{L})", "giu"), short]);
   const UNITS = "min yr atm mi ft in lb rad ppm mmHg h d F % ° $ € £ Cal nM uM mM pM cM".split(" ");
   for (const base of "mol cal bar eV Hz Pa m s g L N J W V A K Ω C T M".split(" ")) for (const size of base === "M" ? [""] : ["", ..."kcdmunpMG"]) $push(UNITS, size + base);
   // A unit as it is written; written in other capitals only where one unit can be meant: KG is kg, but nm is not nM, and MeV is not meV.
@@ -955,6 +955,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     }
     return /percent/i.test(q) ? measure("%") : null;
   };
+  // The number and unit behind a "v =", the question with what it says to type, the unit a bare number is in, and how far off it may be.
+  const sized = (s) => quantity(str(s).replace(NAMED, "")), wording = (item) => str(item.q) + " " + str(item.form), unitFor = (item, how) => (item.unit ? measure(item.unit) : asksFor(how)), slackOf = (item) => $abs(+(item.tolerance) || 0);
   // Chemical equations are compared by species and coefficient: order on a side, arrow style, spaces and states do not count.
   const bareChem = (s) => signs(s).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
   const equation = (s) => {
@@ -1084,7 +1086,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const VALUE_NAME = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|y\s*['’′]*|[fgh]\s*['’′]*\s*\(\s*[a-z]\s*\))\s*=(?!=)/;
   const sameValue = (typed, accept, item) => {
     const q = str(item.q);
-    if (str(item.unit) || /(?<!\p{L})[fghFGP]['’′]*(\^\{?-1\}?)?\s*\(|(sin|cos|tan)\s*\^\s*[({]?-1/u.test(signs(accept).replace(VALUE_NAME, "")) || /\p{L}\s*×\s*\p{L}/u.test(accept) || /\bd[a-z]\s*\/\s*d[a-z]/.test(accept.replace(VALUE_NAME, "")) || SHAPE.test(q + " " + str(item.form))) return false;
+    if (str(item.unit) || /(?<!\p{L})[fghFGP]['’′]*(\^\{?-1\}?)?\s*\(|(sin|cos|tan)\s*\^\s*[({]?-1/u.test(signs(accept).replace(VALUE_NAME, "")) || /\p{L}\s*×\s*\p{L}/u.test(accept) || /\bd[a-z]\s*\/\s*d[a-z]/.test(accept.replace(VALUE_NAME, "")) || SHAPE.test(wording(item))) return false;
     // Typing back what the question shows is not solving it.
     const squeeze = (t) => t.replace(/\s+/g, "").toLowerCase();
     if (squeeze(typed).length > 2 && squeeze(q).includes(squeeze(typed))) return false;
@@ -1121,7 +1123,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const IN_ORDER = /order|sequence|sequential|\bsteps?\b|\brank|arrange|first|last|then\b|follow|small|larg|ascend|descend|increas|decreas|highest|lowest|earli|lates|oldest|newest|chronolog|timeline|pathway|\bfrom\b.*\bto\b|respectiv|reverse|coordinate|interval|vector|matri|ordered|strand|codon|complement|spell/i;
   const JOINS = /\s*(?:[,;\n&]|\band\b|\s\+\s|(?<=[\p{L}\p{N})])\+(?=[\p{L}(]))\s*/iu;
   const listRight = (typed, accept, item) => {
-    if (str(item.unit) || LANGUAGE.test(str(item.q)) || IN_ORDER.test(str(item.q) + " " + str(item.form)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
+    if (str(item.unit) || LANGUAGE.test(str(item.q)) || IN_ORDER.test(wording(item)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
     const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true || symbolic(accept) || /(?<!\p{L})\p{Lu}\p{L}?(?!\p{L})/u.test(accept))).filter($yes);
     const want = parts(accept);
     // Names only: two to eight of them, each a few words with a letter in it.
@@ -1264,12 +1266,47 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     // A held space bar is one space. Far longer than the answer is no answer, and thousands of brackets are more than a reader of formulas can hold.
     typed = str(typed).replace(/(\s)\s+/g, "$1");
     if (typed.length > 400 + 2 * accept.join().length) return false;
-    return judged(typed.replace(/^(\s*\d+) to (\d+\s*)$/, (m, a, b) => { const x = accept.map((s) => between.exec(s)).find($yes); return x ? a + x[1] + b : m; }), { ...item, accept });
+    item = { ...item, accept };
+    if (judged(typed.replace(/^(\s*\d+) to (\d+\s*)$/, (m, a, b) => { const x = accept.map((s) => between.exec(s)).find($yes); return x ? a + x[1] + b : m; }), item)) return true;
+    // A right number with the student's own working behind it, or in front of a "=": taken when the working is plain sums that come to that number.
+    const [, last, first] = /^([^=]*\d[^=]*)=([^=]+)$/.exec(typed) || [], [, head, tail] = last ? [0, first, last] : /^(.*?\d.*?)\s*(?:[,;](?!\d)|:\s|\(|\b(?=[bcdfpsw]))\s*(?:(?:because|since|from|porque|car|parce que|weil|denn|pois)\b)?(.+)$/i.exec(typed) || [];
+    const sum = tail && $low(signs(tail)).replace(/(\d),(?=\d)/g, "$1.").replace(/(?<=\d\s*)(divi?d\w*( by| por| entre)?|geteilt durch|durch|entre|over|÷)/g, "/").replace(/(?<=\d\s*)(times|multiplied by|mal|fois|vezes|por|[x×])(?=\s*\d)/g, "*").replace(/(?<=\d\s*)\p{L}+/gu, (w) => (measure(w) ? "" : w)).replace(/^([^(]*)\)\s*$/, "$1").replace(/[.;,\s]+$/, "");
+    if (!sum || !/^[\d\s.()+*/-]+$/.test(sum) || !/\d.*[+*/-].*\d/.test(sum) || !judged(head, item)) return false;
+    const mine = sized(head), worked = mine && algebra(sum);
+    return !!worked && near_(worked.f({}), mine.n);
+  };
+  // The same number, or one the rounding of the other.
+  const near_ = (a, b) => a === b || $abs(a - b) <= $abs(b) * 1e-9 || [[a, b], [b, a]].some(([x, y]) => [2, 3, 4, 5].some((n) => +x.toPrecision(n) === y) || x % 1 !== 0 && ($round(x) === y || $abs(x - y) <= $abs(y) * .02));
+  // Surely wrong: another number of the same unit, another date, or the opposite. An answer that is neither this nor right is one the card is not sure of.
+  const OPPOSITE = "true|false,yes|no,si|no,oui|non,ja|nein,sim|nao,vrai|faux,verdadero|falso,verdadeiro|falso,richtig|falsch,نعم|لا,صح|خطأ,increas|decreas,hyper|hypo,exo|endo,high|low,more|less,left|right,positive|negative,before|after,without|with,not |".split(",").map((x) => signs(x).split("|"));
+  const typedWrong = (typed, item) => {
+    if (typedRight(typed, item)) return false;
+    const accept = item.accept.map(bareAnswer), how = wording(item), tidy = (s) => $low(signs(s)).replace(/^\s*(the|an?|el|la|le|der|die|das)\s+|[\s.!?]+$/g, "").trim();
+    // A minus may only say which way: "it fell by 5" and -5.
+    const away = /f[ae]ll|drop|decreas|los[est]|less|below|magnitud|chang|direct|\bwork|accelerat/i.test(how), mine = tidy(typed), x = sized(typed);
+    if (accept.map(tidy).some((a) => OPPOSITE.some(([p, r]) => [[p, r], [r, p]].some(([p, r]) => p && mine.split(p).join(r) === a && mine !== a)) || !away && ("-" + mine === a || mine === "-" + a))) return true;
+    const asked = unitFor(item, how) || accept.map(sized).find((y) => y && y.unit && y.rest)?.unit || {}, slack = slackOf(item);
+    return accept.every((a) => {
+      const [day, own] = [typed, a].map((s) => (s = dated(s)) && [s.slice(0, 3), ...s.match(/\d+/g).map((n) => n % 100).sort()]);
+      if (day && own) return day.length === own.length && day.join() !== own.join();
+      // The same name with another number: Photosystem 1 for Photosystem II.
+      const [p, r] = [typed, a].map((s) => /^([\p{L} ]+?)[ -]*(\d+)$/u.exec(tidy(numbered(s))));
+      if (p && r && p[1] === r[1]) return !near_(+p[2], +r[2]);
+      const y = sized(a);
+      if (!x || !y || /^:/.test(x.rest) || [x, y].some((z) => z.listed && !z.rest)) return false;
+      // 3.6 for "3.6 million", and 6.02 for "6.02 × 10^23": the number without its scale.
+      if ($abs(x.n - y.n) <= slack || near_(x.n, y.n) || away && x.n === -y.n || near_(x.n, sized(a.replace(/ (\w+illion|thousand)|\s*[^\d\s.,/]\s*10\S+/i, "")).n)) return false;
+      // 25 for 0.25, and 1.000 for a thousand.
+      const by = $max($abs(x.n / y.n), $abs(y.n / x.n));
+      if (near_(by, 100) && !(x.rest && y.rest) || near_(by, 1000) && /\d[.,]\d{3}/.test(typed + a)) return false;
+      const unit = (z) => (!z.rest ? asked : z.unit || plain(how).includes("howmany" + plain(z.rest)) && {});
+      return !!x.rest && plain(x.rest) === plain(y.rest) || sameUnit(unit(x), unit(y));
+    });
   };
   // A typed answer is right only when it is surely right. What kind of answer the card's own one is comes first, and only the judge of that kind is asked:
   // a right one refused costs the student a press on "I was right", a wrong one taken teaches something false.
   const judged = (typed, item) => {
-    const { accept } = item, exact = item.caseSensitive === true, q = str(item.q), how = q + " " + str(item.form);
+    const { accept } = item, exact = item.caseSensitive === true, q = str(item.q), how = wording(item);
     if (numbered(typed) !== typed || accept.some((a) => numbered(a) !== a)) return judged(numbered(typed), { ...item, accept: accept.map(numbered) });
     if (longer(typed) !== typed || accept.some((a) => longer(a) !== a && typed.length > a.length)) return judged(longer(typed), { ...item, accept: accept.map(longer) });
     if (!exact) {
@@ -1286,7 +1323,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     }
     // "5 ML" is only shouting, unless the card itself speaks of megalitres.
     if (!/ML/.test(accept + str(item.unit))) typed = typed.replace(/(\d\s*)ML\b/, "$1mL");
-    const asked = item.unit ? measure(item.unit) : asksFor(how), slack = $abs(+(item.tolerance) || 0);
+    const asked = unitFor(item, how), slack = slackOf(item);
     const same = (a, b) => $abs(a - b) <= slack + $abs(b) * 1e-9;
     return accept.some((a) => {
       const chem = chemRight(typed, a, item);
@@ -1830,7 +1867,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     }
     const accept = flat(step.accept != null ? step.accept : step.answer).map(str), want = number($trim(bareAnswer(accept[0])));
     if (want == null) return typedRight(given, { accept, unit: str(step.unit), q: str(step.ask), about, tolerance: step.tolerance }) ? "" : "Not this.";
-    const got = quantity(str(given).replace(NAMED, "")), unit = str(step.unit), needs = unit ? measure(unit) : asksFor(str(step.ask));
+    const got = sized(given), unit = str(step.unit), needs = unit ? measure(unit) : asksFor(str(step.ask));
     if (!got) return null;
     if (warmer(str(given), unit, str(step.ask))) return "Not this.";
     if (got.rest && (unit || got.unit && needs) && plain(got.rest) !== plain(unit) && !sameUnit(got.unit, needs)) return "That answer is in " + got.rest + "." + (unit && " This step needs " + unit + ".");
@@ -3907,20 +3944,23 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
           answered = true;
           const ok = typedRight(input.value, item);
           input.readOnly = true;
-          input.className = ok ? "ok" : "no";
+          // Not sure is not wrong: the answer stands beside the card's own, and the student says whether they had it. Until then it is stored as missed.
+          const wrong = !ok && typedWrong(input.value, item), NOT = "Not quite. ";
+          input.className = ok ? "ok" : wrong ? "no" : "";
           wipe(act);
-          explain(ok ? "Right." : "Not quite. Answer: " + fmt(item.accept[0]) + (item.unit ? " " + fmt(item.unit) : "") + ".");
+          explain(ok ? "Right." : (wrong ? NOT : "") + "Answer: " + fmt(item.accept[0]) + (item.unit ? " " + fmt(item.unit) : "") + ".");
           const id = settle(ok);
           onward();
           if (!ok && id >= 0) {
+            const said = (text) => { mine.remove(); if (still) still.remove(); el(box, "p", "hint in", text); };
             const mine = button(act, "I was right", "", () => {
               marks[id][1] = true;
               input.className = "ok";
-              mine.remove();
-              el(box, "p", "hint in", "Counted as right.");
+              if (wrong) { const lead = $one(box, ".say b").firstChild; $say(lead, lead.nodeValue.replace(NOT, "")); }
+              said("Counted as right.");
               ui.corrected();
               keepQuiz();
-            });
+            }), still = !wrong && button(act, "Still learning", "", () => said("Counted as missed."));
           }
         });
         input.onkeydown = (e) => { if (e.key === "Enter") { $stop(e); check.click(); } };
@@ -4311,7 +4351,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   };
 
   W.apto = render;
-  render.typedRight = typedRight;
+  $assign(render, { typedRight, typedWrong });
   render.prepare = prepare;
 
   // ---------- the data, written as text in <script type="text/apto">, so one typo does not stop the whole card
