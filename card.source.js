@@ -316,8 +316,12 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 & .given{margin:0 0 14px;min-width:0}\
 & .passage{line-height:24px}\
 & .tbl{overflow-x:auto}\
+& .snug table{font-size:12.5px;line-height:17px}\
+& .snug :is(td,th){padding:5px 6px}\
+& .any table{overflow-wrap:anywhere}\
+& math{font-size:1.1em;math-style:normal}\
 & table{border-collapse:collapse;color:inherit;font-size:14px;overflow-wrap:normal}\
-& th,& td{border:^;padding:6px 10px;text-align:left;vertical-align:top}\
+& th,& td{border:^;padding:6px 10px;text-align:start;unicode-bidi:plaintext;vertical-align:top}\
 & th{background:~card);font-weight:600}\
 & .opts>*,& .tx{min-width:0;max-width:100%}\
 & .l3{position:absolute;transform:translate(-50%,-50%);background:~bg);color:~ink);border:^;?999px;padding:1px 8px;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}\
@@ -598,22 +602,127 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   };
   // The words alone, for names, marking and matching.
   const unmark = (s) => (str(s).indexOf("<") < 0 ? str(s) : tags(s).filter((x, i) => !(i % 2)).join(" ").replace(/<\/?(b|i|em|strong|sub|sup|br)>/gi, "").trim());
+  // What stands for a flashcard's "___" while its words are drawn: as HTML, as it is read aloud, and in a drawing.
+  let gap_;
   const drawn_ = (source) => {
     const svg = safeSvg(source);
+    if (svg && gap_) for (const n of $all(svg, "text,tspan")) for (const t of n.childNodes) if (t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/_{3,}/g, () => gap_[2]);
     if (!svg || !$one(svg, "path,rect,circle,ellipse,line,polyline,polygon,text,use")) return "";
     $cls(svg, "dr");
     return svg.outerHTML;
   };
+  // ---- formulas. Which pieces of a text are one is the app's own rule, copied here by the build (scripts/build-card-kit.mjs, from lib/workspace/formula-text.ts).
+  const formulaPieces = FORMULA_RULE;
+  // The browser knows most LaTeX names as names of its own signs; these go by another one there.
+  const SIGNS = " neq:ne infty:infin partial:part to:rarr gets:larr AA:angst angstrom:angst owns:ni exists:exist neg:not lnot:not land:and lor:or implies:rArr impliedby:lArr cdot:middot cdotp:middot circ:deg degree:deg varepsilon:epsilon varphi:phi varrho:rho varpi:pi star:ast vdots:vellip ddots:dtdot triangle:utri ";
+  const sign = (name) => {
+    name = name.replace(/^long|^[lr](?=[vV]ert)|^big(?=[cvw])|slant$/g, "").replace(/^Long(.)/, (m, c) => c.toUpperCase()).replace(/^[lch]?dots[bcmi]?$/, "hellip");
+    if (/^(deg|sup|lg|Pr)$/.test(name)) return name;
+    const said = $make("i");
+    said.innerHTML = "&" + (new RegExp(" " + name + ":(\\w+)").exec(SIGNS) || [, name])[1] + ";";
+    // A name the browser does not know stays readable as the name.
+    return /.;$/.test(said.textContent) ? name : said.textContent;
+  };
+  const raised = (op, t) => {
+    const from = "0123456789+-()n", to = op === "^" ? RAISED : LOWERED, at = [...t.replace("−", "-")].map((c) => to[from.indexOf(c)]);
+    return at.every($yes) ? at.join("") : op + (/[^\p{L}\p{N}]/u.test(t) ? "(" + t + ")" : t);
+  };
+  const side = (t) => (/[\s+−×·*/=-]/.test(t) ? "(" + t + ")" : t);
+  // One formula as HTML, or with `flat` as the plain letters a screen reader is given. Every letter of the text goes through esc.
+  const tex = (source, flat) => {
+    const put = flat ? str : esc;
+    const s = source.replace(/^(\$\$?|\\[([])|(\$\$?|\\[)\]])$/g, "").trim().replace(/\\((no)?limits|(display|text|script)style|[bB]igg?[lrm]?|(left|right|middle)\b\.?)(?![A-Za-z])/g, "");
+    let i = 0, level = 0;
+    const blanks = () => { while (s[i] === " ") i++; };
+    const all = (end) => { let out = ""; while (i < s.length && s[i] !== end) out += atom(); i++; return out; };
+    const group = () => (blanks(), i < s.length ? atom() : "");
+    // What stands after ^ or _: a whole number, a sign, (…) or one thing.
+    const script = () => {
+      const whole = /^([+−-]?\d+|[+−-])/.exec(s.slice(i, i + 9));
+      if (whole) { i += whole[0].length; return whole[0].replace("-", "−"); }
+      if (s[i] === "(") { i++; return all(")"); }
+      return group().replace(/^-/, "−").replace("⊤", "T");
+    };
+    const atom = () => {
+      const from = i, c = s[i++], was = level;
+      // Drawings inside drawings: a browser stops at 14, so nine is where the source is shown as written.
+      const nest = (names) => { if (is(names) && ++level > 8) throw 0; return level > was; };
+      const draw = (tag, said, ...parts) => (level = was, flat ? said : "<math aria-label=\"" + esc(tex(s.slice(from, i), 1)) + '"><' + tag + ">" + parts.map((x) => (/^<mo/.test(x) ? x : "<mtext><span>" + x + "</span></mtext>")).join("") + "</" + tag + "></math>");
+      const limits = (mark, low, high, said) => (level = was, low || high ? draw("m" + (low ? "under" : "") + (high ? "over" : ""), mark + said, "<mo>" + mark + "</mo>", ...[low, high].filter($yes)) : mark);
+      if (c === "{") return all("}");
+      if (c === "}") return "";
+      if (c === "~" || c === "&") return " ";
+      // A blank to fill in stays a blank.
+      if (s.startsWith("___", from)) { while (s[i] === "_") i++; return gap_ ? gap_[flat ? 1 : 0] : flat ? "blank" : "___"; }
+      if (c === "^" || c === "_") {
+        if (++level > 8) throw 0;
+        const a = script();
+        level = was;
+        return a === "°" ? a : flat ? raised(c, a) : c === "^" ? "<sup>" + a + "</sup>" : "<sub>" + a + "</sub>";
+      }
+      if (c === "-" && !/[\p{L}\p{N})}\]]/u.test(s[i - 2] || "")) return "−";
+      if (c !== "\\") return put(c);
+      const name = (/^[A-Za-z]+/.exec(s.slice(i, i + 40)) || [s[i] || ""])[0], is = (names) => new RegExp("^(" + names + ")$").test(name);
+      i += name.length;
+      if (!/^[A-Za-z]/.test(name)) return /[,;: \\]/.test(name) ? " " : name === "!" ? "" : name === "|" ? "‖" : put(name);
+      if (nest("[dtc]?frac")) { const a = group(), b = group(); return draw("mfrac", side(a) + "/" + side(b), a, b); }
+      if (nest("sqrt")) {
+        const n = s[i] === "[" ? (i++, all("]")) : "", a = group();
+        return draw(n ? "mroot" : "msqrt", n + "√(" + a + ")", a, ...(n ? [n] : []));
+      }
+      if (nest("sum|prod|o?int")) {
+        const ends = { _: "", "^": "" };
+        for (let k, was; was = i, blanks(), (k = s[i]) === "_" || k === "^" || (i = was, 0); ) { i++; ends[k] = script(); }
+        return limits(sign(name), ends._, ends["^"], "(" + ends._ + (ends["^"] && "…" + ends["^"]) + ")");
+      }
+      if (nest("x(left|right).*")) {
+        const low = s[i] === "[" ? (i++, all("]")) : "", high = group();
+        return limits(sign(name.slice(1)), low, high, "[" + [high, low].filter($yes).join(", ") + "]");
+      }
+      if (nest("vec|(wide)?hat|bar|overline")) {
+        const a = group(), n = name === "vec" ? 0 : /hat/.test(name) ? 1 : 2;
+        return draw("mover", a + "\u20d7\u0302\u0304"[n], a, "<mo stretchy=" + (name === "overline") + ">" + "→^¯"[n] + "</mo>");
+      }
+      if (is("(wide)?tilde|d?dot")) return group() + (name === "dot" ? "\u0307" : name === "ddot" ? "\u0308" : "\u0303");
+      if (is("mathbb")) { const a = group(); return /^[CHNPQRZ]$/.test(a) ? sign(a + "opf") : a; }
+      if (is("(text)?color")) { group(); return name === "color" ? "" : group(); }
+      if (is("[hv]space|label|tag|[hv]?phantom|begin|end")) { group(); return ""; }
+      if (is("text\\w*|math\\w+|mbox|operatorname|boldsymbol|bm|underline|boxed")) { if (s[i] === "*") i++; return group(); }
+      // Only a sign is struck through: joined to a drawn piece, the stroke would break its last tag.
+      if (is("not")) { const a = group(); return /<./.test(a) ? "¬" + a : (a + "\u0338").normalize("NFC"); }
+      if (is("[dt]?binom")) return "C(" + group() + ", " + group() + ")";
+      if (is("pmod")) return "(mod " + group() + ")";
+      if (is("q?quad")) return " ";
+      if (is("ce")) {
+        blanks();
+        const a = i + 1;
+        group();
+        return tex(s.slice(a, i - 1).replace(/\\ce\b/g, "").replace(/<=>/g, "\\rightleftharpoons ").replace(/<->/g, "\\leftrightarrow ").replace(/->\[([^\]]*)\]/g, "\\xrightarrow{$1}").replace(/->/g, "\\to ")
+          .replace(/\^(\d*[+-])/g, "^{$1}").replace(/([A-Za-z)\]])(\d*[+-])(?=$|[\s,.;)\]])/g, "$1^{$2}").replace(/([A-Za-z)\]])(\d+)/g, "$1_{$2}").replace(/\*/g, "·"), flat);
+      }
+      const t = sign(name), word = t === name;
+      if (word && s[i] === "{") return t + "(" + group() + ")";
+      // As in print: ΔG for "\Delta G", and "sin θ" for "\sin\theta".
+      if (/^[Α-ϖ]$/.test(t) && /^ +[A-Za-z](?![A-Za-z])/.test(s.slice(i, i + 9))) blanks();
+      return put(t) + (word && s[i] === "\\" ? " " : "");
+    };
+    // Longer than any formula, or nested without end: shown as written.
+    try { return s.length > 2000 ? put(source) : all(); } catch (error) { return put(source); }
+  };
+  // The words of a text as they are read aloud: formulas in plain letters.
+  const spoken = (s) => formulaPieces(str(s)).map((p) => (p.f ? tex(p.f, 1) : p)).join("");
   const prose = (s) => tags(s).map((part, i) => (i % 2 ? drawn_(part) : words(part))).join("");
-  const words = (s) => esc(s)
+  // A formula waits as a letter of its own while bold, italic and line ends are read, so nothing in it is taken for a mark.
+  const words = (s) => {
+    const kept = [];
+    return esc(formulaPieces(s).map((p) => (p.f ? "ꙮ" + ($push(kept, tex(p.f)) - 1) + "ꙮ" : p)).join(""))
     .replace(/&#60;(\/?)(b|i|em|strong|sub|sup|br)&#62;/gi, "<$1$2>")
     .replace(/(?<![\p{L}\p{N}*])\*\*(?=[\p{L}\p{N}])([^*\n]*?[\p{L}\p{N}.!?:)])\*\*(?![\p{L}\p{N}*])/gu, "<b>$1</b>")
     .replace(/(?<![\p{L}\p{N}*])\*(?=\p{L})([^*\n]*?[\p{L}\p{N}.!?)])\*(?![\p{L}\p{N}*])/gu, "<i>$1</i>")
-    .replace(/(?<=[\p{L}\p{N})\]])([\^_])(?:\{([^{}]*)\}|([+-]?\d+|\p{L}(?!\p{L})|[+-]))/gu, (m, op, braced, one) => {
-      const tag = op === "^" ? "sup" : "sub";
-      return "<" + tag + ">" + (braced != null ? braced : one) + "</" + tag + ">";
-    })
-    .replace(/\r?\n/g, "<br>");
+    .replace(/\r?\n/g, "<br>").replace(/ꙮ(\d+)ꙮ|_{3,}/g, (m, n) => (n ? kept[n] : gap_ && gap_[0]) ?? m);
+  };
+  const gaps = (html) => html.replace(/_{3,}/g, (m) => (gap_ ? gap_[0] : m));
+  const unfenced = (code) => str(code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
   const block = (code) => "<pre><code>" + esc(code) + "</code></pre>";
   // ``` fences and `inline code` are shown exactly as written; everything else is prose.
   const fmt = (s) => str(s).split(/(```[\s\S]*?```|`[^`\n]+`)/).map((part, i) => {
@@ -621,8 +730,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     const art = i % 2 && /^`+(?:svg|xml|html)?\s*(<svg\b[\s\S]*<\/svg>)\s*`+$/i.exec(part);
     if (art) return drawn_(art[1]);
     if (!(i % 2)) return prose(part);
-    if (!part.startsWith("```")) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-    return block(part.slice(3, -3).replace(/^[\w+#-]*\r?\n/, ""));
+    if (!part.startsWith("```")) return "<code>" + gaps(esc(part.slice(1, -1))) + "</code>";
+    return gaps(block(part.slice(3, -3).replace(/^[\w+#-]*\r?\n/, "")));
   }).join("");
 
   // What a question is about. A field this card does not know by name is still shown: code-like names as code, the rest as a passage,
@@ -664,15 +773,26 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const showBlock = (box, b) => {
     // Code in the card's own colours is a picture for this card, not a code sample.
     if (b.kind === "code" && /^\s*<svg\b[\s\S]*var\(--ap-/.test(b.value)) el(box, "div", "given", drawn_(b.value));
-    else if (b.kind === "code") el(box, "div", "given", block(b.value.replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "")));
+    else if (b.kind === "code") el(box, "div", "given", block(unfenced(b.value)));
     else if (b.kind === "text") el(box, "div", "given passage", fmt(b.value));
-    else el(box, "div", "given tbl", "<table>" + b.value.map((row, i) => "<tr>" + row.map((cell) => { const t = i ? "td" : "th"; return "<" + t + ">" + fmt(cell) + "</" + t + ">"; }).join("") + "</tr>").join("") + "</table>");
+    else {
+      // A table too wide for its place gets tighter cells, then words that may break: it never scrolls sideways.
+      let width;
+      const t = el(box, "div", "", "<table>" + b.value.map((row, i) => "<tr>" + row.map((cell) => { const t = i ? "td" : "th"; return "<" + t + ">" + fmt(cell) + "</" + t + ">"; }).join("") + "</tr>").join("") + "</table>"), fit = () => {
+        if (width === (width = t.clientWidth)) return;
+        for (const how of ["", " snug", " snug any"]) if (!how || t.scrollWidth > t.clientWidth) t.className = "given tbl" + how;
+      };
+      t.className = "given tbl";
+      fit();
+      if (W.ResizeObserver) new W.ResizeObserver(fit).observe(t);
+    }
   };
   // The result line splits on | ; and newlines, so a name may not hold them.
   const clean = (s) => unmark(s).replace(/[|;\s]+/g, " ").replace(/attempt:/gi, "").trim().slice(0, 80);
   const list = (x) => ($isList(x) ? x : x == null ? [] : [x]);
 
   const wipe = (node) => { node.innerHTML = ""; };
+  const onChange = (node, fn) => { if (W.MutationObserver) new W.MutationObserver(fn).observe(node, { childList: true, subtree: true, characterData: true }); };
   // Takes the focus without moving the page.
   const quietFocus = (node) => node.focus({ preventScroll: true });
   const el = (box, tag, cls, html) => {
@@ -690,8 +810,9 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 
   // A diagram is drawing only: known shapes, no script, no events, nothing fetched from elsewhere.
   const SHAPES = /^(svg|g|path|rect|circle|ellipse|line|polyline|polygon|text|tspan|defs|marker|title|desc|lineargradient|radialgradient|stop|clippath|mask|pattern|symbol|use)$/i;
+  const parsed = (source) => new DOMParser().parseFromString(str(source), "text/html").body;
   const safeSvg = (source) => {
-    const svg = new DOMParser().parseFromString(str(source), "text/html").body.querySelector("svg");
+    const svg = $one(parsed(source), "svg");
     if (!svg) return null;
     for (const node of [svg, ...svg.querySelectorAll("*")]) {
       if (!SHAPES.test(node.localName)) { node.remove(); continue; }
@@ -728,15 +849,20 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   // ---------------------------------------------------------------- what a student typed
   // The same answer written another way counts; two different answers never become one.
   const RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ", LOWERED = "₀₁₂₃₄₅₆₇₈₉₊₋₍₎";
+  // Raised, lowered and Arabic digits, minus signs, accents and joined letters in one way; capitals, spaces and all other signs stay.
+  const signs = (s) => str(s)
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^{" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + "}")
+    .replace(/[₀-₉₊₋₍₎]/g, (c) => "0123456789+-()"[LOWERED.indexOf(c)])
+    .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/٫/g, ".").replace(/٪/g, "%")
+    // Accents come off letters only, so a struck-through sign such as "≠" stays itself.
+    .normalize("NFD").replace(/(?<=\p{L})\p{M}+/gu, "").normalize("NFC")
+    .replace(/œ/gi, "oe").replace(/æ/gi, "ae").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[−–—‐‑]/g, "-").replace(/[’′]/g, "'");
   const plain = (s, exact) => {
-    let t = $trim(str(s))
-      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^{" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + "}")
-      .replace(/[₀-₉₊₋₍₎]/g, (c) => "0123456789+-()"[LOWERED.indexOf(c)])
-      // Accents come off letters only, so a struck-through sign such as "≠" stays itself.
-      .normalize("NFD").replace(/(?<=\p{L})\p{M}+/gu, "").normalize("NFC")
-      .replace(/[−–—‐‑]/g, "-").replace(/[’′]/g, "'").replace(/\*\*/g, "^").replace(/π/g, " pi ")
+    let t = $trim(signs(s)).replace(/\*\*/g, "^").replace(/π/g, " pi ").replace(/>=/g, "≥").replace(/^\+\/?-/, "±").replace(/<=(?!>)/g, "≤")
       .replace(/√\s*\(/g, "sqrt(").replace(/√\s*(\d+(?:\.\d+)?|\p{L})/gu, "sqrt($1)")
-      .replace(/_\{?(\d+)\}?/g, "$1");
+      // K_sp and K_{sp} are Ksp; a longer name with a "_" in it stays as typed.
+      .replace(/_\{?(\d+)\}?/g, "$1").replace(/(?<![\p{L}\p{N}_])(\p{L})_(?:\{(\p{L}+)\}|(\p{L}{1,4})(?![\p{L}\p{N}_]))/gu, "$1$2$3");
     // ^{3} and ^(3) are ^3. A digit straight after stays a separate factor.
     t = t.replace(/\^\s*(?:\{\s*([+-]?[\p{L}\d.]+)\s*\}|\(\s*([+-]?[\p{L}\d.]+)\s*\))(\s*)(?=(\d)?)/gu, (m, a, b, gap, digit) => "^" + (a || b) + (digit ? "×" : gap))
       .replace(/\^\{([^{}]*)\}/g, "^($1)")
@@ -755,9 +881,82 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/.test(t) ? +(t) : null;
   };
   // "f'(x) =", "y =", "dy/dx =" in front of an answer says which thing it is; dropped when the accepted answer has no "=".
-  const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}\s*['’′]{0,2}\s*(?:\(\s*[a-z]\s*\))?)\s*=(?!=)\s*(?=\S)/i;
+  // Never two runs of blanks side by side: with three of them, 500 spaces in an answer took 20 seconds.
+  const NAMED = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|[a-z]{1,2}(?:\s*['’′]{1,2})?(?:\s*\(\s*[a-z]\s*\))?)\s*(?:=(?!=)|(?<=^\s*pH\s*)(?=\d))\s*(?=\S)/i;
+  // ---- a number with its unit. "3.0 m/s", "3 meters per second" and "3 m s^-1" are one answer; 3 km/s is another.
+  const UNIT_NAMES = "percent|per cent|percentage|por ciento|pour ?cent=%;met(?:er|re|ro)=m;second[eo]?|sec|segundo=s;gram(?:me|o)?|gm=g;lit(?:er|re|ro)=L;newton=N;joule=J;watt=W;volt=V;amp(?:ere)?=A;hertz=Hz;pascal=Pa;mole=mol;molar=M;tesla=T;electron ?volt=eV;minute|minuto|min=min;hour|hr|heure|hora=h;day=d;year=yr;kelvin=K;ohm=Ω;calorie=cal;mile=mi;pound|lb=lb;foot|feet=ft;inch(?:es)?=in;degree=°;celsius=C;fahrenheit=F;dollar=$;euro=€"
+    .split(";").map((x) => x.split("=")).map(([names, short]) => [new RegExp("(?<!\\p{L})(kilo|centi|milli|micro|nano|pico|mega|giga|deci)?(?:" + names + ")s?(?!\\p{L})", "giu"), short]);
+  const UNITS = "min yr atm mi ft in lb rad ppm mmHg h d F % ° $ € £ Cal nM uM mM pM cM".split(" ");
+  for (const base of "mol cal bar eV Hz Pa m s g L N J W V A K Ω C T M".split(" ")) for (const size of base === "M" ? [""] : ["", ..."kcdmunpMG"]) $push(UNITS, size + base);
+  // A unit as it is written; written in other capitals only where one unit can be meant: KG is kg, but nm is not nM, and MeV is not meV.
+  const unitOf = (t, exact) => {
+    if (UNITS.includes(t)) return t;
+    let all = exact || /^[A-Z]$/.test(t) ? [] : UNITS.filter((u) => $low(u) === $low(t));
+    if (all[1]) all = all.filter((u) => u[0] === t[0]);
+    return all.length === 1 ? all[0] : null;
+  };
+  // What a unit is made of, by name: { m: 1, s: -1 }. Null when any of it is not a unit known here.
+  const measure = (text, exact) => {
+    let t = signs(text).replace(/[.?;,\s]+$/, "").replace(/[µμ]|\bmc(?=g\b)/g, "u").replace(/\b(sq|cub)\w+\s+(\S+)/gi, (m, how, what) => what + (/^s/i.test(how) ? "^2" : "^3")).replace(/\s*\b(squar|cub)ed\b/gi, (m, how) => (/^s/i.test(how) ? "^2" : "^3"));
+    for (const [names, short] of UNIT_NAMES) t = t.replace(names, (m, size) => (size ? { ki: "k", ce: "c", mi: size[3] === "r" ? "u" : "m", na: "n", pi: "p", me: "M", gi: "G", de: "d" }[$low(size).slice(0, 2)] : "") + short);
+    // "M/S" is only shouting, "mph" is mi/h, and "J/mol K" is how J/(mol K) is written.
+    t = t.replace(/\s*\bp[aeo]r\b\s*/gi, "/").replace(/°\s*(?=[CFK])/gi, "").replace(/\bK?M\/[SH]\b/g, $low).replace(/\bmph\b/i, "mi/h").replace(/\bkm?ph\b/i, "km/h").replace(/\/\s*(mol|k?g)[\s*.·⋅]+(K|C)\b/, "/($1 $2)");
+    const out = {}, part = /\s*(?:([(/])|([)*.·⋅])|(\p{L}+|[%°$€£])(?:\^?\{?([+-]?\d+)\}?)?)/uy;
+    let sign = 1, held = 1, at = 0;
+    for (let m; at < t.length; at = part.lastIndex) {
+      if (!(m = part.exec(t))) return null;
+      if (m[1] === "/") sign = -1;
+      else if (m[1]) held = sign;
+      else if (m[2] === ")") sign = held = 1;
+      else if (m[3]) {
+        const key = unitOf(m[3], exact);
+        if (!key) return null;
+        out[key] = (out[key] || 0) + sign * (m[4] || 1);
+        sign = held;
+      }
+    }
+    if (out.Cal) { out.kcal = out.Cal; delete out.Cal; }
+    return out;
+  };
+  // "5 °C" is no 5 C, a charge, nor "2 °F" 2 F, a capacitance: where the card has no degree sign, its words must speak of heat.
+  const WARM = /°|degree|cels|fahr/i;
+  // A typed "°" is also taken where the accepted answer itself is a number with C or F (typedRight puts a blank behind it, a unit of its own does not) and nothing speaks of charge.
+  const CHARGE = /charg|coulomb|farad|capaci|electr|current|circuit|batter|volt|\bions?\b|\bQ\b|cari?[cg]a|ladung|شحن/i;
+  const warmer = (typed, unit, how) => !(/°/.test(typed) && /^[-−\d.,\s]+[CF] $/.test(unit) && !CHARGE.test(how)) && WARM.test(typed) && /(?<!\p{L})[CF](?!\p{L})/u.test(unit) && !WARM.test(unit + how) && !/temperat|heat|therm|hot|warm|cold|cool|boil|melt|freez/i.test(how);
+  const sameUnit = (a, b) => { const said = (u) => $String($pairs(u)); return !!a && !!b && said(a) === said(b); };
+  const isPercent = (unit) => sameUnit(unit, { "%": 1 });
+  // A share, which is less than 1, may be given as a percentage; the whole of one (100% for 1) only where the question speaks of a chance or a share.
+  const isShare = (n, how) => $abs(n) < 1 || n === 1 && /\bchance|\bprobabi|wahrschein|\bfr[eé][qc]u[eê]n|häufig|\bpropor|\bfra[cçtz]+[iã]|anteil|\bshare|احتمال/i.test(how) && !/how many|number of|numerat|nominat|wave|period|hertz/i.test(how);
+  const QUANTITY = /^\s*([+-]?)\s*(\d{1,3}(?:[,\s]\d{3})+(?![\d,])(?:\.\d+)?|\d+(?:[.,]\d*)?|[.,]\d+)(?:\s*\/\s*(\d+(?:\.\d+)?))?(?:\s*[x×*·⋅]\s*10\s*\^\s*[({]?\s*([+-]?\d+)\s*[)}]?|e([+-]?\d+)(?![\p{L}\p{N}]))?\s*(.*)$/isu;
+  const FEW = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
+  // { n, rest, unit }: the number, what is written after it, and that as a unit (null when it is not one). A comma is a decimal one unless it parts thousands.
+  const quantity = (text) => {
+    const t = $trim(signs(text)).replace(/^(?:in|~|≈)\s*(?=\d)/i, "").replace(/^(a\.?d\.?)\s*(\d+)$/i, "$2 ad").replace(/^([$€£])\s*([\d.,]+(\s*[a-z]+illion|\s*thousand)?)/i, "$2$1").replace(/^\p{L}+/u, (w) => { const n = FEW.indexOf($low(w)); return n < 0 ? w : n; })
+      .replace(/^([+-]?)\s*(?=10\s*\^)/, "$11×").replace(/^([+-]?)(\d+)\s+(\d+)\s*\/\s*(\d+)(?=\s|$)/, (m, sign, a, b, c) => sign + (a * c + +b) + "/" + c);
+    const m = QUANTITY.exec(t);
+    if (!m) return null;
+    let size = 1;
+    m[6] = m[6].replace(/^(thousand|million|billion|trillion)(?!\p{L})\s*/iu, (w) => { size = { th: 1e3, mi: 1e6, bi: 1e9, tr: 1e12 }[$low(w).slice(0, 2)]; return ""; });
+    const whole = /^[1-9]\d{0,2}([,\s]\d{3})+/.test(m[2]), n = +(whole ? m[2].replace(/[,\s]/g, "") : m[2].replace(",", ".")), rest = m[6].replace(/[.?;,\s]+$/, "");
+    return { n: (m[1] === "-" ? -n : n) / (m[3] || 1) * 10 ** (m[4] || m[5] || 0) * size, rest, unit: measure(rest), listed: !whole && m[2].includes(",") };
+  };
+  // The unit a question asks for in its words: "how many grams", "in m/s", "(m/s)", "what percent". Null when it names none, or several.
+  const asksFor = (q) => {
+    for (const lead of [/\bhow many\s+/gi, /\b(?:in|en|to)\s+(?:units? of\s+)?/gi, /\(/g]) {
+      const found = [];
+      for (const m of q.replace(/\$/g, "").matchAll(lead)) {
+        const words = /^[^),?;]*/.exec(q.replace(/\$/g, "").slice(m.index + m[0].length))[0].split(/\s+/);
+        for (let n = 4; n; n--) {
+          const unit = measure(words.slice(0, n).join(" "), true);
+          if (unit && $pairs(unit).length) { $push(found, unit); break; }
+        }
+      }
+      if (found.length) return found.every((unit) => sameUnit(unit, found[0])) ? found[0] : null;
+    }
+    return /percent/i.test(q) ? measure("%") : null;
+  };
   // Chemical equations are compared by species and coefficient: order on a side, arrow style, spaces and states do not count.
-  const bareChem = (s) => str(s).replace(/[₀-₉]/g, (c) => $String(c.charCodeAt(0) - 8320)).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
+  const bareChem = (s) => signs(s).replace(/_\{?(\d+)\}?/g, "$1").replace(/\((?:g|l|s|aq)\)/g, "").replace(/<?->|=>|[→⟶⇌⇄]/g, "=");
   const equation = (s) => {
     const sides = bareChem(s).replace(/[.;]\s*$/, "").split("=");
     if (sides.length !== 2) return null;
@@ -807,8 +1006,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const CALLS = { sqrt: $Math.sqrt, ln: $Math.log, log: $Math.log10, sin: $Math.sin, cos: $Math.cos, tan: $Math.tan, exp: $Math.exp };
   const SHAPE = /simplif|factor|expand|simplest|lowest|\bforms?\b|scientific|exact|decimal|round|significant|sig\.? ?fig|in terms of|rationali[sz]e|complete the square|rewrite/i;
   const algebra = (source) => {
-    const s = source.replace(/\*\*/g, "^").replace(/[−–—‐‑]/g, "-").replace(/[·⋅×∙]/g, "*").replace(/π/g, " pi ").replace(/[{]/g, "(").replace(/[}]/g, ")")
-      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ]+/g, (run) => "^(" + [...run].map((c) => "0123456789+-()n"[RAISED.indexOf(c)]).join("") + ")");
+    const s = signs(source).replace(/\*\*/g, "^").replace(/[·⋅×∙]/g, "*").replace(/π/g, " pi ").replace(/[{]/g, "(").replace(/[}]/g, ")");
     // H2 and 9.8 m are a formula and a measurement, not algebra.
     if (/[A-Za-z]\d|\d\s*(mm|cm|km|nm|kg|mg|mL|ml|ms|Hz|Pa|kJ|mol)(?![A-Za-z])|\d\s+[msgLNJWVAK](?![A-Za-z(^])/.test(s)) return null;
     const words = s.match(/\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|\S/g) || [], tokens = [], vars = $set();
@@ -886,7 +1084,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const VALUE_NAME = /^\s*(?:d[a-z]\s*\/\s*d[a-z]|y\s*['’′]*|[fgh]\s*['’′]*\s*\(\s*[a-z]\s*\))\s*=(?!=)/;
   const sameValue = (typed, accept, item) => {
     const q = str(item.q);
-    if (str(item.unit) || SHAPE.test(q + " " + str(item.form))) return false;
+    if (str(item.unit) || /(?<!\p{L})[fghFGP]['’′]*(\^\{?-1\}?)?\s*\(|(sin|cos|tan)\s*\^\s*[({]?-1/u.test(signs(accept).replace(VALUE_NAME, "")) || /\p{L}\s*×\s*\p{L}/u.test(accept) || /\bd[a-z]\s*\/\s*d[a-z]/.test(accept.replace(VALUE_NAME, "")) || SHAPE.test(q + " " + str(item.form))) return false;
     // Typing back what the question shows is not solving it.
     const squeeze = (t) => t.replace(/\s+/g, "").toLowerCase();
     if (squeeze(typed).length > 2 && squeeze(q).includes(squeeze(typed))) return false;
@@ -923,29 +1121,85 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const IN_ORDER = /order|sequence|sequential|\bsteps?\b|\brank|arrange|first|last|then\b|follow|small|larg|ascend|descend|increas|decreas|highest|lowest|earli|lates|oldest|newest|chronolog|timeline|pathway|\bfrom\b.*\bto\b|respectiv|reverse|coordinate|interval|vector|matri|ordered|strand|codon|complement|spell/i;
   const JOINS = /\s*(?:[,;\n&]|\band\b|\s\+\s|(?<=[\p{L}\p{N})])\+(?=[\p{L}(]))\s*/iu;
   const listRight = (typed, accept, item) => {
-    if (str(item.unit) || IN_ORDER.test(str(item.q) + " " + str(item.form)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
-    const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true)).filter($yes);
+    if (str(item.unit) || LANGUAGE.test(str(item.q)) || IN_ORDER.test(str(item.q) + " " + str(item.form)) || /[=^√*/|<>→⟶⇌\[\]{}]|^\s*\(|(^|[\s(])[a-z]\s*[-+−]\s*[\da-z]\b/i.test(accept)) return false;
+    const parts = (s) => s.split(JOINS).map((p) => plain(p.replace(/^\s*the\s+/i, ""), item.caseSensitive === true || symbolic(accept) || /(?<!\p{L})\p{Lu}\p{L}?(?!\p{L})/u.test(accept))).filter($yes);
     const want = parts(accept);
     // Names only: two to eight of them, each a few words with a letter in it.
     if (want.length < 2 || want.length > 8 || !want.every((p) => /\p{L}/u.test(p) && p.length < 40) || want.every((p) => p.length < 2)) return false;
     return parts(typed).sort().join("\n") === want.sort().join("\n");
   };
-  // Two or more words: a, an, the and a leading "it", "they", "it is", "to" may differ. Every other word, in its order, may not.
+  // A slip of the finger in one long word. Forgiven is only what makes no other word: a consonant doubled or not (never before an ending: scraping, scrapping),
+  // i for y, in a very long word two neighbours changed places, or a vowel lost between two consonants. A lost consonant is another operation or another molecule
+  // (cholecystostomy, cholecystotomy; dichloromethane, dichloroethane). Named here: long words that are another term with one letter less (ammine, amine;
+  // collocation, colocation; correspondent, corespondent; alliterate, aliterate; canvasses, canvases). The first letters and the last one always count.
+  const slip = (a, b) => {
+    const [long, short] = a.length < b.length ? [b, a] : [a, b], end = long.length - 1;
+    if (short.length < 8 || /ammine|colloca|respondent|alliterate|canvasse|discusse/.test(long) || long[0] !== short[0] || long[end] !== short[short.length - 1]) return false;
+    let i = 0;
+    while (i < end && long[i] === short[i]) i++;
+    const rest = long.slice(i + 1), same = rest === short.slice(i + 1);
+    if (long.length > short.length) return rest === short.slice(i) && (long[i] === long[i - 1] ? /[^aeiouy]/.test(long[i]) && !/^(ing|e[dr]|est|y|able)/.test(rest) : end > 12 && i > 4 && /^[^aeiouy][aeiou][^aeiouy]/.test(long.slice(i - 1)) && !/^.?(tom|scop|yl)/.test(rest));
+    return same ? /^(iy|yi)$/.test(long[i] + short[i]) : end > 10 && i > 2 && long.slice(i + 2) === short.slice(i + 2) && long[i] === short[i + 1] && long[i + 1] === short[i];
+  };
+  // One and many read the same: neuron, neurons; ovary, ovaries; nucleus, nuclei. Not where the "s" makes another word: statistics, means.
+  const single_ = (w) => w.replace(/(?<=\p{L}{2})ies$/u, "y").replace(/(?<=mitochondri|bacteri|criteri|phenomen|gangli|flagell)(on|um|a)$/, "a").replace(/(?<=nucle|alveol|bronch|stimul|fung)(us|i)$/, "us").replace(/(?<=us|x|ss)es$|(?<=\p{L}{2}[^sui])(?<!ic|^(new|good|mean|custom|arm|damage|force|right|brain|water|glasse))s$/u, "");
+  // Where the word itself is what is asked, every letter and accent counts, and the article does when the question has one.
+  const LANGUAGE = /spanish|castilian|deutsch|italiano|french|arabic|english|german|italian|latin\b|portuguese|greek|hebrew|russian|dutch|turkish|español|français|plural|singular|\bspel[lt]|translat|conjugat|\btense\b|gramma|\bverb|noun\b|adjective|adverb|\barticle\b|\bgender|\bsay\b|\bword for\b|traduc|tradui|se dice|dit-on|كيف تقول|ترجم|جمع|مفرد/i;
+  const ARTICLE = /^(el|la|los|las|una?|unos|unas|une|les?|des|lo|il|gli|der|die|das|ein|eine)\s+(?=\S)|^l['’]\s*|^ال(?=\p{L}{3})/iu;
+  // An accent may be left out of a long word (celula), or of a place's or a person's name, never where it makes another word: año, habló, die Mütter. In Arabic,
+  // a word may come without its marks; a mark that is typed must be the right one.
+  const MARKS = /[\u064b-\u0652]/;
+  const accents = (typed, accept, q) => {
+    const words = (t) => $low(str(t).normalize("NFC")).match(/[\p{L}\p{M}]+/gu) || [], mine = words(typed);
+    return words(accept).every((w) => w === w.normalize("NFD").replace(/\p{M}/gu, "") || /[\u0600-\u06ff]/.test(w) || mine.includes(w) || w.length > 5 && /[a-z]$/.test(w) && !(/[äöü]/.test(w) && GERMAN.test(accept)) || w.length > 4 && /\S\s+\S/.test(accept) && /^[^a-zäöü][a-z]+$/.test(w) || w.length > 3 && /capital|city|country|\bstate|\bwho\b|\bwhere\b/i.test(q));
+  };
+  const GERMAN = /^(der|die|das|eine?)\s+\p{Lu}\p{Ll}+$/u;
+  const languageRight = (typed, accept, q) => {
+    // "ss" is "ß" on a keyboard without it, but not where that is another word: Maße, Masse; Buße, Busse.
+    const tidy_ = (s) => $low($trim(str(s)).normalize("NFC")).replace(/[\u064b-\u0652\u0640]/g, "").replace(/(?<!(?<!\p{L})(ma|bu|ru(?=ße)|scho|fl[oö])(?=ß(e[ns]?)?(?!\p{L})))ß/gu, "ss").replace(/œ/g, "oe").replace(/[’`]/g, "'").replace(/[¿¡.!?;,]+/g, "").replace(/\s+/g, " ").replace(/^(the|an?|to) /, "");
+    const a = tidy_(typed), b = tidy_(accept);
+    // It may be left out, never swapped, and never added: apto cannot know that one.
+    return !!a && (a === b || !/\barticle|gender|\b(him|her|s?he|them|they)\b|['"‘“:].*\b(it|one)\b|\b(the|an?|some)\s+(?!([a-z]+ )?(word|term|name|plural|singular|noun|verb|translation|form)\b)/i.test(q) && a === b.replace(ARTICLE, "")) || !!a && /german/i.test(q) && a === b.replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]);
+  };
+  // A sign, a digit beside a letter, the name of a function or a letter on its own is a formula, a symbol or a variable: read exactly.
+  // A letter that only names one of several (vitamin A, type B) is not.
+  const NAMING = /\b(vitamin|type|hepatitis|group|factor|class|stage|grade|phase|plan|protein)\s+[a-z]\b/gi;
+  const symbolic = (s) => /[=^√*×·⋅<>≤≥≠±∞∫∑→⇌|{}\[\]+_~≈∝∂∇°%$]|^\s*-|(?<!\p{L})\p{L}{1,2}\s*[-/]|[-/]\s*\p{L}{1,2}(?!\p{L})|\d\p{L}|\p{L}\d|(?<!\p{L})(sin|cos|tan|cot|sec|csc|log(?! (in|out|on|off)\b)|ln|exp|sqrt|lim)(?!\p{L})|(?<![\p{L}'’.])[^\P{L}aAI](?![\p{L}'’.])/iu.test(signs(s).replace(NAMING, "").replace(/(\d)(st|nd|rd|th|s)(?!\p{L})/giu, "$1"));
+  // The names of code are read exactly: readline is not readlines. Told by a language in the question or the item's or the card's topic, or by the answer's own form (df.mean, parseInt).
+  // A word that other subjects use too ("method", "statement") tells it only in the question, beside something that shows code.
+  const CODE = /python|java|sql|pandas|html|css|bash|regex|c\+\+|programming|linux|unix|\bgit\b/i;
+  const coding = ({ q, topic, about, accept }) => CODE.test([q, topic, about].map(str).join(" ")) || /\b(keyword|command)/i.test(q) || /\b(method|clause|attribute|tag|statement|quer(y|ie)|librar(y|ie))s?\b/i.test(q) && (/\b(rows?|columns|tables?|data ?frame|integer|arrays?|strings?|loops?|lines|(a|which) list|files?|folders?|directory|database|scripts?|plots?|browser|returns?|prints?|(?<!genetic )code)\b/i.test(q) || /[a-z][A-Z]|\(\)|\w[._]\w/.test(accept));
+  // a, an, the, the same in Spanish, French and Arabic, and a leading "it", "they", "it is", "to" may differ. Every other word, in its order, may not.
   // An "A" that names something (vitamin A, type A blood) is a word like any other; numbers and maths are never read this way.
   const wordsRight = (typed, accept, item) => {
-    if (str(item.unit) || ![typed, accept].every((s) => /^[\p{L}\s.,;:'’!?-]+$/u.test(s) && !/\s-|-\s/.test(s))) return false;
-    const letter = [typed, accept].some((s) => /\S\s+A(?!\p{L})/u.test(s));
-    const split = (s) => s.split(/[\s,;:.!?]+/).filter($yes);
-    if (split(typed).length < 2 && split(accept).length < 2) return false;
-    const core = (s) => {
-      const w = split(s).map((x) => plain(x, item.caseSensitive === true));
+    if (str(item.unit) || ![typed, accept].every((s) => /^[\p{L}\p{M}\s.,;:'’!?-]+$/u.test(s) && !/^\s*-|\s-|-\s|(?<!\p{L})\p{L}!/u.test(s)) || symbolic(typed) !== symbolic(accept)) return false;
+    const letter = [typed, accept].some((s) => /\S\s+A(?!\p{L})/u.test(s)), exact = item.caseSensitive === true;
+    const core = (s, gap) => {
+      // A hyphen joins two ordinary words; "re-sign" and "D-glucose" keep theirs.
+      const w = s.replace(/(^|\s)l['’](?=\p{L}{3})/giu, "$1").replace(/(?<=\p{L}{3}|(?<!\p{L})co)[-‐‑](?=\p{L}{4})/giu, gap || "").split(/[\s,;:.!?]+/).filter($yes).map((x) => plain(x, exact).replace(/^ال(?=\p{L}{3})/u, "").replace(/ulph/g, "ulf").replace(/ae(?=m|sth|di|col)|(?<=rrh)oe(?=a)|^oe(?=[ds])/g, "e"));
       if (/^(it|they)$/i.test(w[0])) { w.shift(); if (/^(is|are)$/i.test(w[0])) w.shift(); }
-      else if (/^(it['’]s|to)$/i.test(w[0])) w.shift();
-      return w.filter((x, i) => !/^(a|an|the)$/i.test(x) || (/^a$/i.test(x) && (letter || i === w.length - 1))).join(" ");
+      else if (/^(it['’]s|to)$/i.test(w[0]) || w.length > 1 && /^(el|la|los|las|una?|une|les?)$/i.test(w[0]) && !/^\s*\p{L}+\s+\p{Lu}/u.test(accept)) w.shift();
+      return w.filter((x, i) => !/^(a|an|the)$/i.test(x) || (/^a$/i.test(x) && (letter || i === w.length - 1)));
     };
-    const want = core(accept);
-    return want !== "" && core(typed) === want;
+    const mine = core(typed), want = core(accept), q = str(item.q), code = coding(item) || /\p{Ll}\p{Lu}\p{Ll}|\p{L}\.\p{Ll}{2}/u.test(accept);
+    // Its dots count, and its hyphens where it is one name (text-align).
+    if (!want.length || code && (/\p{L}\.\p{L}/u.test(typed + "|" + accept) || !/\S\s+\S/.test(accept) && /-/.test(typed) !== /-/.test(accept))) return false;
+    if (mine.join(" ") === want.join(" ") || core(typed, " ").join(" ") === core(accept, " ").join(" ")) return true;
+    // A bare word as the question is a vocabulary card, and a word the question shows is not a slip of another one.
+    const told = core(q);
+    if (exact || code || /\p{Lu}{2}/u.test(accept) || /stands? for|abbrev/i.test(q) || told.length < 3 || mine.length !== want.length) return false;
+    // One word may differ, not two.
+    let other = 0;
+    return mine.every((x, i) => x === want[i] || !other++ && !told.includes(x) && (single_(x) === single_(want[i]) || slip(x, want[i])));
   };
+  // "May 8, 1945", "8 May 1945" and "8th of May 1945": the month and the numbers in their order. Null when there is no month in it.
+  const dated = (s) => {
+    const words = $low(signs(s)).replace(/(\d)(st|nd|rd|th)\b/g, "$1").split(/[\s,.]+/).filter((w) => w && !/^(the|of|on|in)$/.test(w));
+    const month = words.filter((w) => /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/.test(w)), rest = words.filter((w) => /^\d+$/.test(w));
+    return month.length === 1 && rest.length && rest.length + 1 === words.length ? month[0].slice(0, 3) + rest : null;
+  };
+  // "2:30pm", "2:30 p.m." and "02:30 PM" are one time.
+  const clock = (s) => { const m = /^\s*0?(\d{1,2}:\d\d)\s*([ap])\.?\s?m\.?\s*$/i.exec(s); return m && $low(m[1] + m[2]); };
   // Capitals count only where they plainly change the meaning, decided for each accepted answer on its own: genotypes, symbols and formulas, and m or M in a unit. In doubt, either case is taken.
   const squash = (t) => str(t).replace(/[\s^{}_]/g, "");
   const GENES = /genotype|allele|punnett|gamete|heterozyg|homozyg|dominant|recessive|\bcross\b|\b(?:([A-Za-z])\1){1,3}\s*[x×]\s*(?:([A-Za-z])\2){1,3}\b/i;
@@ -963,7 +1217,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     // "all Pp": a pair of one letter in two cases, inside a longer answer.
     if ((str(accept).match(/\b([A-Za-z])\1\b/gi) || []).some((p) => p[0] !== p[1])) return true;
     if (genetic && (/^[A-Za-z]$/.test(t) && !(/blood/i.test(q) && /[ABO]/.test(t)) || /\b([A-Za-z])\1\b/i.test(accept))) return true;
-    if (/^[A-Za-z]$/.test(t)) return /symbol|\bunits?\b/i.test(q);
+    if (/^[A-Za-z]$/.test(t)) return /symbol|\bunits?\b|constant|denote/i.test(q);
     // A unit on its own: mW is not MW.
     if (/^[mM](W|V|A|J|N|Hz|Pa)$/.test(t)) return true;
     if (!formula(t)) return false;
@@ -972,10 +1226,15 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     return /^C[oO]$/.test(c) || /\d/.test(t) || /.[A-Z]/.test(c) || /^[A-Z][a-z]$/.test(c) && /symbol|element|chemical|formula|\bions?\b|compound|periodic/i.test(q);
   };
   // "h2o" can only be H2O; "co" may be Co or CO, so there the capitals still decide.
-  const oneReading = (t) => formula(t) && !genes(t) && (/\d/.test(t) || (t.match(/[A-Z]/g) || []).length > 1 && !(t.length === 2 && (t === "NO" || ELEMENTS.includes(t[0] + t[1].toLowerCase()))));
+  const oneReading = (t) => formula(t) && !/^\d+[A-Z]$/.test(t) && !genes(t) && (/\d/.test(t) || (t.match(/[A-Z]/g) || []).length > 1 && !(t.length === 2 && (t === "NO" || ELEMENTS.includes(t[0] + t[1].toLowerCase()))));
+  // Ca+2 is Ca2+.
+  const charged = (t) => t.replace(/([+-])(\d)$/, "$2$1");
+  // O^2- is not O2^-, nor N^3- (N-3) N3^-: where both say which number is the charge, or a molecule of one element could be meant, that is compared too.
+  const ion = (s) => { const m = /^([A-Z][A-Za-z\d()]*?)(?:\^\{?(\d?)([+-])(\d?)\}?|([+-])(\d))$/.exec(signs(s).replace(/[\s_.]/g, "")); return m && m[1] + "^" + ((m[2] || m[4] || m[6] || "") + (m[3] || m[5])); };
+  const otherIon = (a, b) => { const x = ion(a), y = ion(b); return x && y ? x !== y : !!(x || y) && /^([NOSCIHP]|Hg)\d/.test(squash(signs(x ? b : a))) && /^([NOSCIHP]|Hg)\^/.test(x || y); };
   // Typed all small, or all capitals for a longer formula (HCL), where only one formula can be meant.
   const lowered = (typed, accept) => {
-    const t = squash(typed), a = squash(unmark(accept));
+    const t = charged(squash(typed)), a = charged(squash(accept));
     return (t === t.toLowerCase() || t === t.toUpperCase() && core(t).length > 2) && oneReading(a) && a.toLowerCase() === t.toLowerCase();
   };
   // Words of three letters or more read the same in either case ("All Pp"), unless a capital sits inside them (NaOH).
@@ -986,44 +1245,104 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     if (/^(X[A-Za-z]?|Y)+$/.test(x) && x.includes("X")) return x.match(/X[A-Za-z]?|Y/g).sort((a, b) => (a < b ? -1 : 1)).join("");
     return str(t).replace(/([A-Za-z])([A-Za-z])/g, (m, a, b) => (a !== b && a.toLowerCase() === b.toLowerCase() && a > b ? b + a : m));
   };
-  // m and M are two units after a number: 5 mW is not 5 MW, 2 m is not 2 M. "5 ML" or "12 M/S" is only shouting.
-  const UNITS = /\d\s*([mM](?:(?:W|w|V|v|A|a|J|j|Hz|HZ|hz|Pa|PA|pa|N|n|G|g|Ω)(?![A-Za-z])|(?![A-Za-z\/])))/g;
-  const unitClash = (typed, wanted) => {
-    const units = (t) => [...str(t).matchAll(UNITS)].map((m) => m[1]), want = units(wanted);
-    return units(typed).some((g) => !want.includes(g) && want.some((w) => w.toLowerCase() === g.toLowerCase() && w[0] !== g[0]));
-  };
   // Everyday short forms of long words.
   const longer = (t) => str(t).replace(/\b(carb|chromo|mito)(s?)\b/gi, (m, a, s) => ({ carb: "carbohydrate" + s, chromo: "chromosome" + s, mito: "mitochondria" })[a.toLowerCase()]);
   // "Photosystem 2" is "Photosystem II": a Roman numeral after a name reads as its number. A lone I or V only after a word that is numbered that way.
   const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
-  const numbered = (t) => str(t).replace(/(?<=\p{L}{2} )(ii|iii|iv|vi|vii|viii|ix)(?![\p{L}\p{N}])|(?<=\b(?:photosystem|complex|type|class|phase|stage|meiosis|mitosis|polymerase) )(i|v)(?![\p{L}\p{N}'])/giu, (r) => ROMAN[r.toLowerCase()]);
+  const numbered = (t) => str(t).replace(/(?<=\p{L}{2} )(ii|iii|iv|vi|vii|viii|ix)(?![\p{L}\p{N}])|(?<=\b(?:war|photosystem|complex|type|class|phase|stage|meiosis|mitosis|polymerase) )(i|v)(?![\p{L}\p{N}'])/giu, (r) => ROMAN[r.toLowerCase()]);
+  // Where a question asks how to write a number, 2/4 is not 1/2 and 300000000 is not 3×10^8.
+  // Neither is a blood pressure of 120/80 the number 1.5.
+  const WRITTEN = /blood pressure|\bvision|acuity|lowest|simplest|simplif|\breduce|\bas an? [\w ]*(fraction|decimal)|scientific|signature|\bmonth|\bdate\b/i;
+  const NTH = /^(st|nd|rd|th)\b\s*/i;
+  // A number raised to a power is not the top of a fraction: mv^2/2.
+  const over_ = (s) => (/(?<![\^\d.])\d+\s*\/\s*\d+/.exec(signs(s)) || [""])[0].replace(/\s/g, "");
+  const POWER = /10\s*\^|\de[+-]?\d/i;
+  // An accepted answer in words: without marks, and a formula in plain letters.
+  const bareAnswer = (s) => { s = unmark(s); return /\$.*\$|\\/.test(s) ? spoken(s) : s; };
   const typedRight = (typed, item) => {
-    if (numbered(typed) !== str(typed) || item.accept.some((a) => numbered(a) !== str(a))) return typedRight(numbered(typed), { ...item, accept: item.accept.map(numbered) });
-    if (longer(typed) !== str(typed) || item.accept.some((a) => longer(a) !== str(a) && str(typed).length > str(a).length)) return typedRight(longer(typed), { ...item, accept: item.accept.map(longer) });
-    if (item.accept.some((raw) => unitClash(typed, raw)) || (item.unit && unitClash(typed, "1" + item.unit))) return false;
-    if (item.caseSensitive !== true) {
-      const q = str(item.q), strict = item.accept.filter((raw) => capsCount(unmark(raw), q));
+    const accept = item.accept.map(bareAnswer), between = /^\s*\d+\s*([:–-])\s*\d+\s*$/;
+    // A held space bar is one space. Far longer than the answer is no answer, and thousands of brackets are more than a reader of formulas can hold.
+    typed = str(typed).replace(/(\s)\s+/g, "$1");
+    if (typed.length > 400 + 2 * accept.join().length) return false;
+    return judged(typed.replace(/^(\s*\d+) to (\d+\s*)$/, (m, a, b) => { const x = accept.map((s) => between.exec(s)).find($yes); return x ? a + x[1] + b : m; }), { ...item, accept });
+  };
+  // A typed answer is right only when it is surely right. What kind of answer the card's own one is comes first, and only the judge of that kind is asked:
+  // a right one refused costs the student a press on "I was right", a wrong one taken teaches something false.
+  const judged = (typed, item) => {
+    const { accept } = item, exact = item.caseSensitive === true, q = str(item.q), how = q + " " + str(item.form);
+    if (numbered(typed) !== typed || accept.some((a) => numbered(a) !== a)) return judged(numbered(typed), { ...item, accept: accept.map(numbered) });
+    if (longer(typed) !== typed || accept.some((a) => longer(a) !== a && typed.length > a.length)) return judged(longer(typed), { ...item, accept: accept.map(longer) });
+    if (!exact) {
+      const strict = accept.filter((a) => capsCount(signs(a), q));
       if (strict.length) {
-        const as = (t) => soften(squash(t).length ? paired(unmark(t)) : t), mine = squash(as(typed)).replace(/[.;,]+$/, "");
-        if (strict.some((raw) => squash(as(raw)) === mine || lowered(typed, raw))) return true;
+        const as = (t) => charged(squash(soften(paired(signs(t)))).replace(/[.;,]+$/, "")), mine = as(typed);
+        const power = (s) => /[A-Za-z)]\^\{?\d+\}?(?![\d+-])/.test(signs(s));
+        if (strict.some((a) => !otherIon(typed, a) && power(typed) === power(a) && (as(a) === mine || lowered(signs(typed), signs(a))))) return true;
         // Anything else that differs only in capitals is wrong; a longer answer is still read below, capitals counting. The other accepted answers take either case.
-        if (typedRight(typed, { ...item, accept: strict.map(soften), caseSensitive: true })) return true;
-        const rest = item.accept.filter((raw) => !strict.includes(raw));
-        return rest.length > 0 && typedRight(typed, { ...item, q: "", accept: rest });
+        if (judged(typed, { ...item, accept: strict.map(soften), caseSensitive: true })) return true;
+        const rest = accept.filter((a) => !strict.includes(a));
+        return rest.length > 0 && judged(typed, { ...item, accept: rest });
       }
     }
-    const exact = item.caseSensitive === true, unit = plain(item.unit, exact);
-    const bare = (s) => { const t = plain(s, exact); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
-    const slack = $abs(+(item.tolerance) || 0);
-    return item.accept.some((raw) => {
-      const a = unmark(raw);
-      const chem = chemRight(str(typed), str(a), item);
+    // "5 ML" is only shouting, unless the card itself speaks of megalitres.
+    if (!/ML/.test(accept + str(item.unit))) typed = typed.replace(/(\d\s*)ML\b/, "$1mL");
+    const asked = item.unit ? measure(item.unit) : asksFor(how), slack = $abs(+(item.tolerance) || 0);
+    const same = (a, b) => $abs(a - b) <= slack + $abs(b) * 1e-9;
+    return accept.some((a) => {
+      const chem = chemRight(typed, a, item);
       if (chem != null) return chem;
-      if (listRight(str(typed), str(a), item) || wordsRight(str(typed), str(a), item)) return true;
-      const mine = bare(str(a).includes("=") ? typed : str(typed).replace(NAMED, "")), want = bare(a);
-      const n = number(mine), m = number(want);
-      return mine !== "" && ((n != null && m != null ? $abs(n - m) <= slack + $abs(m) * 1e-9 : mine === want) || sameValue(str(typed), str(a), item));
+      if (warmer(typed, a + " " + str(item.unit), how) || otherIon(typed, a) || MARKS.test(typed) && $trim(typed) !== $trim(a)) return false;
+      if (clock(a) && clock(typed)) return clock(a) === clock(typed);
+      const date = dated(a);
+      if (date) return dated(typed) === date;
+      const y0 = quantity(a), maths = symbolic(a) || /^[a-z]+[A-Z][a-z]/.test(a) && coding(item) || /^[a-z]+[A-Z][a-z]|^(True|False|None)$/.test(a) && /variable|function|method|snippet|\bcode|identif|declar|python/i.test(q) || /^\S{1,5}$/.test(a) && /\p{Lu}(?!\p{Ll}{2})/u.test(a) && /symbol|\bunits?\b/i.test(q);
+      if (!y0 && !maths && (LANGUAGE.test(how) || /^(el|la|los|las|una?|une|les?)\s+\p{Ll}/u.test(a) || GERMAN.test(a))) return languageRight(typed, a, q);
+      if (!accents(typed, a, q) || !accents(a, typed, q)) return false;
+      if (listRight(typed, a, item)) return true;
+      if (!y0 && !maths && wordsRight(typed, a, item)) return true;
+      const mineOver = over_(typed), wantOver = over_(a);
+      if (mineOver && wantOver && mineOver !== wantOver && !/\d\s+\d+\s*\//.test(typed + "|" + a) || WRITTEN.test(how) && (mineOver !== wantOver || POWER.test(signs(typed)) !== POWER.test(signs(a)))) return false;
+      const named = (s) => (NAMED.exec(s) || [""])[0], own = named(typed), theirs = named(a);
+      // "3" for "x = 3", unless the equation is what was asked for.
+      if (!theirs || plain(own) === plain(theirs) || !own && !/equation|\bline\b/i.test(q)) {
+        // "How many chambers?": "4 chambers" is 4. "1776 AD" is 1776, and "84th" is 84 where a place is asked.
+        const counted = (s, other) => {
+          const x = quantity(s);
+          if (x && (!x.unit && plain(q).includes("howmany" + plain(x.rest)) || !other && (/^(ad|a\.d|ce|c\.e)$/i.test(x.rest) && /year|when|\bdate/i.test(q) && !/\bb\.?c/i.test(q) || /^(st|nd|rd|th)$/i.test(x.rest) && /percentile|century/i.test(q)))) { x.rest = ""; x.unit = {}; }
+          return x;
+        };
+        const y = counted(a.slice(theirs.length), 1), x = counted(typed.slice(own.length), y && y.rest);
+        // "3,5" may be a list of two; it is a number only with a unit after it.
+        if (x && y && x.unit && y.unit && !(y.listed && !y.rest)) {
+          // Not where the question names its unit.
+          if (!asked && !y.rest && isPercent(x.unit)) return isShare(y.n, how) && same(x.n / 100, y.n) || thirds(typed, a, how);
+          if (!asked && !x.rest && isPercent(y.unit)) return $abs(x.n) < 1 && same(x.n * 100, y.n) || x.n > 1 && same(x.n, y.n);
+          // Dollars where a price is asked and no coin is named.
+          if (!asked && !y.rest && sameUnit(x.unit, { $: 1 }) && /\b(cost|price|pay|paid|spend|spent|earn|owe|worth)/i.test(q)) return same(x.n, y.n);
+          return (x.rest ? sameUnit(x.unit, y.rest ? y.unit : asked) : !y.rest || sameUnit(asked, y.unit)) && (same(x.n, y.n) || !x.rest && !y.rest && thirds(typed, a, how));
+        }
+        // A unit not known here, or a thing that is counted: the same words, small and capital letters counting in a short one.
+        if (x && y && x.rest && y.rest && !maths) {
+          const lone = (t) => t.replace(NTH, "").replace(/\./g, "").replace(/^(bc)e$/i, "$1").replace(/^ce$/i, "ad");
+          const [r, w] = [x.rest, y.rest].map(lone);
+          // The 18th century is not 18 centuries.
+          return NTH.test(x.rest) === NTH.test(y.rest) && same(x.n, y.n) && (plain(r, true) === plain(w, true) || (/^(bce?|ad|ce|[ap]m)$/i.test(w) || w.split(/\s+/).every((t) => /^\p{L}{4,}$/u.test(t))) && (plain(r) === plain(w) || wordsRight(r, w, item)));
+        }
+      }
+      // Capitals count in a formula, a symbol and a unit; not in the name of a function, nor in a longer name that holds a number (vitamin B12, CD4), nor in a lone letter that is no symbol (capsCount has judged those).
+      const strict = exact || !!item.unit || !!(y0 && y0.rest) || maths && !(/^\s*[A-Za-z][+-]?\s*$/.test(a) || symbolic(a) && /\p{L}{4}|\p{Lu}{2}/u.test(a) && !/\/\s*\p{Ll}/u.test(a) && !/symbol|\bunits?\b/i.test(q) && !/[=^√+*<>|]|^\s*-/.test(a));
+      const bare = (s) => { const t = plain(maths ? s.replace(/\b(sin|cos|tan|log|ln|exp|sqrt)(?![a-z])/gi, $low).replace(/(sin|cos|tan|log|ln)\s*\((\p{L})\)(?!\s*\^)/gu, "$1$2") : s, strict), unit = plain(item.unit, strict); return unit && t.endsWith(unit) ? t.slice(0, -unit.length) : t; };
+      // "the rapist" is not "therapist", nor "green house" "greenhouse"; a letter alone may stand apart (K sp).
+      const parted = (s) => $trim(s).split(/\s+/);
+      if (!maths && !y0 && [typed, a].every((s) => /^[\p{L}\p{M}\s.'’-]+$/u.test(s) && !/(^|\s)[^\Wa]\s/i.test(s)) && parted(typed).length !== parted(a).length) return false;
+      const mine = bare(theirs ? typed : typed.replace(NAMED, "")), want = bare(a), n = number(mine), m = number(want);
+      return mine !== "" && ((n != null && m != null ? same(n, m) : mine === want) || sameValue(typed, a, item));
     });
+  };
+  // 0.33 and 33% are what a student writes for 1/3: a fraction without an end, rounded rightly to two places or more, where nothing exact is asked.
+  const thirds = (typed, accept, how) => {
+    const [, a, b] = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(accept) || [], m = /^\s*0?[.,](\d{2,})\s*$/.exec(typed) || /^\s*(\d\d)\s*%\s*$/.exec(typed);
+    return !!a && !!m && !/exact|fraction/i.test(how) && a / b < 1 && (a / b * 1e4) % 1 > 1e-6 && (a / b).toFixed(m[1].length).slice(2) === m[1];
   };
 
   // ChatGPT's data is not always tidy; anything that cannot be asked is left out, never thrown.
@@ -1053,7 +1372,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
 
   // A drawing is a function; one written as text is read, and written HTML is shown without anything that runs or loads.
   const safeHtml = (source) => {
-    const body = new DOMParser().parseFromString(source, "text/html").body;
+    const body = parsed(source);
     $all(body, "script,iframe,object,embed,link,meta,base,style,form").forEach((n) => n.remove());
     for (const node of $all(body, "*")) for (const a of [...node.attributes]) {
       if (/^on/i.test(a.name) || /url\(|@import/i.test(a.value) || (/href|src|action/i.test(a.name) && !/^\s*(#|data:image\/)/i.test(a.value))) node.removeAttribute(a.name);
@@ -1089,7 +1408,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     const essay = ["grade", "essay"].find((k) => raw[k] != null);
     const base = { q: textOf(raw.q), blocks: blocks(raw), svg: raw.svg, hint: str(raw.hint), why: str(raw.why), topic: str(raw.topic), essay, draw: essay ? essayTool(essay, essay === "grade" ? maxed(raw.grade) : raw.essay) : raw.graph ? null : drawing(raw.draw), map: raw.map, words: raw.words, graph: raw.graph };
     base.live = !!(base.draw || base.map || base.words || base.graph);
-    const code = str(raw.code).replace(/^```[\w+#-]*\r?\n|\r?\n?```$/g, "");
+    const code = unfenced(raw.code);
     base.q = unrepeat(base.q, code);
     if (essay && LABEL.test(base.q)) base.q = "";
     const asks = !!(base.q || base.blocks.length || base.svg || base.live);
@@ -1211,7 +1530,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   const label = (x, y, t) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">' + esc(t) + "</text>";
   // Whether a supplied circuit is wrong: it names none of the resistors, or a bare wire joins the two plates of its battery.
   const shorted = (source, ohms, asked, series) => {
-    const body = new DOMParser().parseFromString(str(source), "text/html").body, said = [...$all(body, "text,title")].map((e) => e.textContent).join(" ");
+    const body = parsed(source), said = [...$all(body, "text,title")].map((e) => e.textContent).join(" ");
     if (!ohms.some((r) => new RegExp("(?<![\\d.])" + r.replace(".", "\\.") + "(?![\\d.])").test(said)) && !/R[1-9]/.test(said)) return 1;
     if ($all(body, "[transform]").length) return false;
     let seg = [], skew;
@@ -1501,25 +1820,21 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   };
 
   // ---------------------------------------------------------------- one step's answer
-  const UNIT_WORDS = { gram: "g", mole: "mol", litre: "l", liter: "l", metre: "m", meter: "m", second: "s", joule: "j", newton: "n" };
-  const unitOf = (u) => { const t = $low($trim(str(u))).replace(/\s+/g, ""); return UNIT_WORDS[t.replace(/s$/, "")] || t; };
   // "" when right, else what to tell the student. A step with choices is given the choice's number.
-  const stepSays = (step, given) => {
+  const stepSays = (step, given, about) => {
     const slips = list(step.slips).filter(Array.isArray), choices = list(step.choices).map(textOf);
     if (choices.length) {
       if (given === indexOf(choices, step.answer)) return "";
       const slip = slips.find((p) => indexOf(choices, p[0]) === given);
       return slip ? str(slip[1]) : "Not this one.";
     }
-    const answer = unmark(flat(step.accept != null ? step.accept : step.answer)[0]), want = number($trim(answer));
-    if (want == null) return typedRight(given, { accept: flat(step.accept != null ? step.accept : step.answer).map(str), unit: str(step.unit), q: str(step.ask), tolerance: step.tolerance }) ? "" : "Not this.";
-    const m = /^\s*([+\-\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)\s*(.*?)\s*\.?\s*$/i.exec(str(given));
-    let text = m && m[1].replace("\u2212", "-").replace(/\s+/g, "");
-    if (text && /^[+-]?\d+,\d{1,2}$/.test(text)) text = text.replace(",", ".");
-    const x = m ? number(text) : null;
-    if (x == null) return null;
-    const unit = unitOf(step.unit), typed = unitOf(m[2]);
-    if (typed && unit && (typed !== unit || unitClash("1" + m[2], "1" + step.unit))) return "That answer is in " + m[2] + ". This step needs " + str(step.unit) + ".";
+    const accept = flat(step.accept != null ? step.accept : step.answer).map(str), want = number($trim(bareAnswer(accept[0])));
+    if (want == null) return typedRight(given, { accept, unit: str(step.unit), q: str(step.ask), about, tolerance: step.tolerance }) ? "" : "Not this.";
+    const got = quantity(str(given).replace(NAMED, "")), unit = str(step.unit), needs = unit ? measure(unit) : asksFor(str(step.ask));
+    if (!got) return null;
+    if (warmer(str(given), unit, str(step.ask))) return "Not this.";
+    if (got.rest && (unit || got.unit && needs) && plain(got.rest) !== plain(unit) && !sameUnit(got.unit, needs)) return "That answer is in " + got.rest + "." + (unit && " This step needs " + unit + ".");
+    const x = got.rest && !needs && isPercent(got.unit) && isShare(want, str(step.ask)) ? got.n / 100 : got.n;
     const near = (a, t) => $abs(x - a) <= $abs(a) * t + 1e-12;
     const slack = $abs(+(step.tolerance) || 0);
     if (slack ? $abs(x - want) <= slack + $abs(want) * 1e-9 : near(want, 0.01)) return "";
@@ -1555,7 +1870,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
   // A flashcard whose side is a short term is the exception, since there the name is the thing itself.
   const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
   const term = (s) => {
-    const t = clean(str(s).replace(/[{}^_`*]/g, "")).replace(/[\s.!:,]+$/, "");
+    const t = clean((/[\\$]/.test(s) ? spoken(s) : str(s)).replace(/[{}^_`*]/g, "")).replace(/[\s.!:,]+$/, "");
     return t && t.split(" ").length <= 4 && !/\?|^(what|which|who|how|why|when|where|define|name|explain|list|is|are|does|do)\b/i.test(t) ? t : "";
   };
   // A problem is never named after its drawing.
@@ -1633,6 +1948,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         item = readItem(raw);
         if (item) {
           item.row = i;
+          item.about = str(data.topic);
           // A number ChatGPT wrote that is the item's place in the list shows twice beside "n of N".
           item.q = unnumber(item.q, i + 1);
           if (item.front != null) item.front = unnumber(item.front, i + 1);
@@ -2125,7 +2441,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
     };
     const watch = (target, box, find) => {
       const now = () => find().forEach((style) => scope(style, box));
-      if (W.MutationObserver) new W.MutationObserver(now).observe(target, { childList: true, subtree: true, characterData: true });
+      onChange(target, now);
       now();
     };
     const within = (box) => watch(box, box, () => $all(box, "style"));
@@ -2150,15 +2466,16 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       for (let node = walk.nextNode(); node; node = walk.nextNode()) {
         if (node.parentElement.closest("code,pre,textarea,style,script")) continue;
         if (node.nodeValue.includes("[object Object]")) node.nodeValue = node.nodeValue.replaceAll("[object Object]", "");
-        if (/<\/?(svg|b|i|em|strong|sub|sup|br)\b/i.test(node.nodeValue) && !node.parentElement.closest("svg,mark,.ae-essay")) $push(marked, node);
+        if (/<\/?(svg|b|i|em|strong|sub|sup|br)\b/i.test(node.nodeValue) && !node.parentElement.closest("svg,mark,.ae-essay") || node.parentElement.closest(".ae") && !node.parentElement.closest("mark,math,.ae-essay,.ae-said,.ae-own,.ae-theirs,.ae-sentence,.ae-copy") && formulaPieces(node.nodeValue).some((p) => p.f)) $push(marked, node);
       }
       for (const node of marked) {
-        const holder = $make("span");
-        holder.innerHTML = fmt(node.nodeValue);
-        node.replaceWith(...holder.childNodes);
+        const holder = $make("span"), made = fmt(node.nodeValue);
+        holder.innerHTML = made;
+        // A text that comes back as it was ("a<b", a formula too long to draw) stays: replaced, it would be seen as new without end.
+        if (made !== esc(node.nodeValue)) node.replaceWith(...holder.childNodes);
       }
     };
-    if (W.MutationObserver) new W.MutationObserver(now).observe(box, { childList: true, subtree: true, characterData: true });
+    onChange(box, now);
     now();
   };
 
@@ -3124,7 +3441,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
           if (seen(x, y)) $push(dots, { x, y, label: p.label });
           else if (p.label) $push(says, fmt(p.label) + ": outside the graph");
         }
-        plot.innerHTML = '<svg width="' + width + '" height="' + height + '" role="img" aria-label="' + esc(yName + " against " + xName + ": " + lines.map((l) => l.label).join(", ")) + '">' +
+        plot.innerHTML = '<svg width="' + width + '" height="' + height + '" role="img" aria-label="' + esc(spoken(yName + " against " + xName + ": " + lines.map((l) => l.label).join(", "))) + '">' +
           '<clipPath id="' + clip + '"><rect x="' + left + '" y="' + top + '" width="' + w + '" height="' + h + '"/></clipPath>' + grid +
           '<path d="M' + left + " " + top + "v" + h + "h" + w + '" style="fill:none;stroke:var(--ap-mu)"/><g clip-path="url(#' + clip + ')">' + shade + curves + "</g>" +
           dots.map((d) => '<circle cx="' + px(d.x) + '" cy="' + py(d.y) + '" r="4.5" style="fill:var(--ap-ink);stroke:var(--ap-bg);stroke-width:2"/>').join("") + "</svg>";
@@ -3173,7 +3490,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         input.max = c.max;
         input.step = c.step;
         input.value = c.value;
-        $attr(input, $LABEL, c.label);
+        $attr(input, $LABEL, spoken(c.label));
         const show_ = () => ($say(row.lastChild, short(v[c.id]) + (c.unit ? " " + c.unit : "")));
         input.oninput = () => { v[c.id] = +(input.value); show_(); render(); };
         show_();
@@ -3328,8 +3645,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       const row = el(parent, "div", "ask"), input = el(row, "input");
       input.autocomplete = "off";
       input.spellcheck = false;
-      $attr(input, $LABEL, label_);
-      input.placeholder = label_;
+      $attr(input, $LABEL, input.placeholder = spoken(unmark(label_)));
       const go = () => { if ($trim(input.value)) check(input.value); };
       button(row, "Check", "go", go);
       input.onkeydown = (e) => { if (e.key === "Enter") { $stop(e); go(); } };
@@ -3440,7 +3756,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       };
       const on = () => { k++; wrong = 0; hinted = item.hinted = false; msg = typed_ = ""; };
       const check = (given, focus) => {
-        const step = item.list[k], says = stepSays(step, given);
+        const step = item.list[k], says = stepSays(step, given, item.about);
         typed_ = str(given);
         if (says === null) msg = "Type a number, such as 2.50.";
         else {
@@ -3528,9 +3844,10 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         own_();
         const { sort, slide, shown } = item, gapped = item.blank && /_{3,}/.test(item.front);
         // A fill-in's blank is a line on the question side and its words on the answer side.
-        const front = (word) => (gapped ? item.front.split(/_{3,}/).map(fmt).join(word) : fmt(item.front));
+        // They are put in while it is drawn, never into finished HTML: what stands in a label is said in words.
+        const front = (...word) => { gap_ = gapped && word; const out = fmt(gapped ? item.front.replace(/(\\_){3,}/g, "___") : item.front); gap_ = null; return out; };
         const div = (text, cls) => (text ? "<div class='" + cls + "'>" + text + "</div>" : ""), say = (text) => div(text, "tip");
-        const size = (text) => "w" + (text.length > 240 ? " l" : text.length > 64 ? " m" : "");
+        const size = (text) => { const n = spoken(text).length; return "w" + (n > 240 ? " l" : n > 64 ? " m" : ""); };
         const where = [fmt(data.topic), slide && "Slide " + esc(slide)].filter($yes).join(", "), tap = W.matchMedia?.("(hover:none)").matches ? "Tap to flip" : "<span class=t1>Tap to flip</span><span class=t2>Press Space to flip</span>";
         const turn = icon("M15.6 8.2A5.8 5.8 0 0 0 5 6.6M4.6 3.8v3h3M4.4 11.8A5.8 5.8 0 0 0 15 13.4M15.4 16.2v-3h-3");
         const fc = el(box, "div", "fc"), card = el(fc, "div", "flip"), num = ui.to ? $String(items.indexOf(item) + 1).padStart(2, "0") : "";
@@ -3538,8 +3855,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
         $attr(card, "role", "button");
         // Both sides stand in one place, so nothing moves when the answer comes. The model itself is not drawn here: its name, and the part's name with the answer, are said in words.
         card.innerHTML = "<div class=hd><p class=lab></p><p class=num>" + num + "</p></div><div class=md><p class='lab inl'></p><div class=two>" +
-          div(div(front("<span class=gap role=img aria-label=blank></span>"), size(item.front)) + say(shown?.model && "apto 3D model: " + esc(shown.model)), "face") +
-          div((gapped ? div(front("<u>" + fmt(item.blank) + "</u>"), "w m") : "") + div(fmt(item.back), gapped ? "w s" : size(item.back)) + div(fmt(item.why), "w s") + say(shown?.part && "Marked: " + esc(shown.part)), "face back") +
+          div(div(front("<span class=gap role=img aria-label=blank></span>", "blank", "___"), size(item.front)) + say(shown?.model && "apto 3D model: " + esc(shown.model)), "face") +
+          div((gapped ? div(front("<u>" + fmt(item.blank) + "</u>", spoken(unmark(item.blank)), spoken(unmark(item.blank))), "w m") : "") + div(fmt(item.back), gapped ? "w s" : size(item.back)) + div(fmt(item.why), "w s") + say(shown?.part && "Marked: " + esc(shown.part)), "face back") +
           "</div><p class=tip>" + turn + "<span>" + tap + "</span></p></div><p class=ft>" + where + "</p><div class=tp><i>" + turn + "</i><span>" + tap + "</span></div>";
         const faces = $all(card, ".face"), labels = $all(card, ".lab"), kind = gapped ? "Fill-in" : { term: "Term", long_answer: "Long answer" }[sort || (/^([^\s.?!]+\s?){1,3}$/.test(item.front) && "term")] || "Question";
         const row = el(fc, "div", "ans"), rate = (label, cls, ok) => {
@@ -3561,6 +3878,8 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
           $flip(card, "over", over);
           $flip(row, "on", over);
           if (help) $flip(nav, "hp", !over);
+          // A set can be ended from its first turned card on, also with none marked.
+          if (over && nav && flash && !finishButton) offerFinish("Finish now");
           $each(labels, (l) => $say(l, over ? "Answer" : kind));
           $each(faces, (f, i) => $attr(f, "aria-hidden", $String(!!i !== over)));
           still.disabled = got.disabled = !asks;
@@ -3579,8 +3898,7 @@ html,body{background:transparent!important;margin:0!important;padding:0!importan
       if (item.kind === "steps") return work(item, ui);
       if (item.kind === "typed") {
         const row = el(box, "div", "type"), input = el(row, "input");
-        $attr(input, $LABEL, item.form || "Your answer");
-        input.placeholder = item.form || "Your answer";
+        $attr(input, $LABEL, input.placeholder = spoken(unmark(item.form)) || "Your answer");
         input.autocomplete = "off";
         if (item.unit) el(row, "span", "tag", fmt(item.unit));
         let answered = false;

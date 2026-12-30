@@ -112,7 +112,7 @@
     node.append(...kids.flat(3).filter((x) => x !== null && x !== undefined && x !== false && x !== "").map((x) => (x.nodeType ? x : String(x))));
     return node;
   };
-  const p = (cls, ...kids) => h("p", { class: cls }, ...kids);
+  const p = (cls, ...kids) => h("p", { class: cls }, ...kids), div_ = (cls, ...kids) => h("div", { class: cls }, ...kids), span_ = (cls, ...kids) => h("span", { class: cls }, ...kids);
   const btn = (cls, label, onclick, attrs) => h("button", { type: "button", class: "ae-btn " + cls, onclick, ...attrs }, label);
   const isObject = (v) => !!v && typeof v === "object" && !$isList(v);
   // Anything ChatGPT wrote, as readable text.
@@ -135,7 +135,7 @@
   const shell = (el, onWidth) => {
     el.textContent = "";
     if (el.__aeWatch) el.__aeWatch.disconnect();
-    const root = h("div", { class: "ae" });
+    const root = div_("ae");
     el.append(h("style", null, CSS), root);
     const measure = () => {
       if (!root.clientWidth) return;
@@ -199,7 +199,7 @@
     return i < 0 ? null : [a.at[i], a.at[i + q.length - 1] + 1];
   };
 
-  const row = (...kids) => h("div", { class: "ae-row" }, kids);
+  const row = (...kids) => div_("ae-row", kids);
   const nums = (v) => str(v).split("/").map(parseFloat);
   const pts = (n) => n + (n === 1 ? " point" : " points");
   const grade = (el, data, api) => {
@@ -248,7 +248,7 @@
     if (!before.length && g.before !== undefined) root.append(...extras({ before: g.before }, []));
 
     const showing = h("span", { class: "ae-lab", id: "ae-showing" }, "Your essay");
-    const box = h("div", { class: "ae-essay" }, essay);
+    const box = div_("ae-essay", essay);
     const missing = p("ae-note");
     missing.setAttribute("role", "status");
     let top;
@@ -268,33 +268,33 @@
     };
     // A line is a button only when there is an essay to point into.
     const item = (l, key, kids) => {
-      if (!essay) return h("div", { class: "ae-item" }, kids);
+      if (!essay) return div_("ae-item", kids);
       const node = h("button", { type: "button", class: "ae-btn ae-item", "aria-pressed": "false", onclick: () => show(l, key) }, kids);
       items.push([key, node]);
       return node;
     };
 
     const fixes = marked.filter((l) => l.points > l.got).sort((a, b) => b.points - b.got - (a.points - a.got)).slice(0, 3);
-    if (fixes.length) root.append(h("span", { class: "ae-lab" }, "Fix these first"), h("div", { class: "ae-list" }, fixes.map((l, n) => {
+    if (fixes.length) root.append(span_("ae-lab", "Fix these first"), div_("ae-list", fixes.map((l, n) => {
       const gain = round(l.points - l.got);
-      return item(l, "f" + n, h("span", { class: "ae-fix" }, h("b", null, String(n + 1)),
-        h("span", null, h("span", null, l.fix || l.name), h("span", { class: "ae-worth" }, (l.fix ? l.name + ", " : "") + pts(gain) + " to gain"))));
+      return item(l, "f" + n, span_("ae-fix", h("b", null, String(n + 1)),
+        h("span", null, h("span", null, l.fix || l.name), span_("ae-worth", (l.fix ? l.name + ", " : "") + pts(gain) + " to gain"))));
     })));
     if (lines.length) {
-      root.append(h("span", { class: "ae-lab" }, essay ? "Why this mark. Tap a line to see your words." : "Why this mark"));
-      root.append(h("div", { class: "ae-list ae-lines" }, lines.map((l, i) => {
+      root.append(span_("ae-lab", essay ? "Why this mark. Tap a line to see your words." : "Why this mark"));
+      root.append(div_("ae-list ae-lines", lines.map((l, i) => {
         const of = !l.points && (l.zero || l.own !== null) ? pts(l.own || 0)
           : l.got === null ? "Not checked" + (l.points ? ", " + pts(l.points) : "")
           : l.then === null ? l.got + " of " + l.points
           : l.then === l.got ? l.got + " of " + l.points + ", no change" : "Then " + l.then + ", now " + l.got + " of " + l.points;
         return item(l, "l" + i, [
-          h("span", { class: "ae-top" }, h("span", null, l.name), h("span", { class: "ae-pts" }, of)),
-          l.why && h("span", { class: "ae-why" }, l.why),
-          l.quote && h("span", { class: "ae-said" }, "“" + l.quote.replace(/^["“]+|["”]+$/g, "") + "”"),
+          span_("ae-top", h("span", null, l.name), span_("ae-pts", of)),
+          l.why && span_("ae-why", l.why),
+          l.quote && span_("ae-said", "“" + l.quote.replace(/^["“]+|["”]+$/g, "") + "”"),
           // A fix outside the three above is still said.
-          l.fix && !fixes.includes(l) && h("span", { class: "ae-worth" }, l.fix),
-          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "got", "score", "why", "quote", "fix", "of", "max", "outOf", "worth"].includes(k) && str(v)).map(([k, v]) => h("span", { class: "ae-worth" }, k + ": " + str(v))),
-          l.got === null && str(l.raw.points) && !l.points && h("span", { class: "ae-worth" }, "points: " + str(l.raw.points)),
+          l.fix && !fixes.includes(l) && span_("ae-worth", l.fix),
+          $pairs(l.raw).filter(([k, v]) => !["name", "points", "checks", "got", "score", "why", "quote", "fix", "of", "max", "outOf", "worth"].includes(k) && str(v)).map(([k, v]) => span_("ae-worth", k + ": " + str(v))),
+          l.got === null && str(l.raw.points) && !l.points && span_("ae-worth", "points: " + str(l.raw.points)),
         ]);
       })));
     } else root.append(p("ae-note", "No rubric lines were sent. Ask ChatGPT to grade your essay line by line."));
@@ -304,7 +304,7 @@
     if (g.essay !== undefined && !essay) root.append(...extras({ essay: g.essay }, []));
     if (essay) {
       top = btn("ae-lnk", "Back to the mark", () => root.scrollIntoView({ block: "start" }));
-      root.append(h("div", { class: "ae-between" }, showing, top), box, missing);
+      root.append(div_("ae-between", showing, top), box, missing);
     }
     if (!lines.length) return;
     root.append(...ask("Grade again", "Grade the newest version of my essay in apto by the same rubric, got and max on every line, old marks as before: " + JSON.stringify(lines.map((l) => l.got))));
@@ -468,7 +468,7 @@
       const open = V.key === null ? null : spots[V.key], found = spots.some((s) => s.at >= 0);
       return [
         p("ae-prompt", q ? out : "No question was sent. Ask ChatGPT for your essay question."),
-        open ? h("div", { class: "ae-box" }, h("h3", { class: "ae-h3" }, open.phrase), p("ae-p", open.means))
+        open ? div_("ae-box", h("h3", { class: "ae-h3" }, open.phrase), p("ae-p", open.means))
           : found && p("ae-note", "Tap an underlined phrase to see what it asks of you."),
         // Listed: a phrase that overlaps another, or all of them when none is in the question.
         spots.filter((s) => !found || s.at < -1).map((s) => p("ae-p", (s.phrase && s.phrase.replace(/[^?!.]$/, "$&:") + " ") + s.means)),
@@ -482,15 +482,15 @@
     // ---------- step 2, the map
     const map = () => {
       const counter = p("ae-meta ae-count");
-      const holder = h("div", { class: "ae-map" });
+      const holder = div_("ae-map");
       const panel = h("div");
       const fill = () => {
         counter.textContent = leaves.filter(covered).length + " of " + leaves.length + " covered";
         const node = (id, b, cls, title, status, words) => {
           const short = words.split(/\s+/).slice(0, 10).join(" ").slice(0, 60);
           return btn("ae-node " + cls + (status === "Covered" ? " ae-cov" : status === "Not covered" ? " ae-nc" : ""), [
-            b && b.link && h("span", { class: "ae-st" }, b.link), title, h("span", { class: "ae-st" }, status),
-            words && h("span", { class: "ae-own" }, "“" + short + (short.length < words.length ? "…" : "") + "”"),
+            b && b.link && span_("ae-st", b.link), title, span_("ae-st", status),
+            words && span_("ae-own", "“" + short + (short.length < words.length ? "…" : "") + "”"),
           ], () => {
             if (!b) return go(2);
             V.open = V.open === id ? null : id;
@@ -501,7 +501,7 @@
         const box = (id, b, cls, strong) => node(id, b, cls, h(strong ? "b" : "span", null, b.label), state(b), str(got(b).text));
         const rail = E.points.length > 4;
         root.classList.toggle("ae-rail", rail);
-        const cols = h("div", { class: "ae-cols" }, E.points.map((x, i) => h("div", { class: "ae-col" },
+        const cols = div_("ae-cols", E.points.map((x, i) => div_("ae-col",
           [box(String(i), x, "ae-pt", true), ...x.facts.map((f, j) => box(i + "." + j, f, "ae-ev"))].map((n, row) => {
             if (!rail) { n.style.gridColumn = i + 1; n.style.gridRow = row + 1; }
             return n;
@@ -512,8 +512,8 @@
         const lines = D.createElementNS("http://www.w3.org/2000/svg", "svg");
         lines.setAttribute("class", "ae-wires");
         lines.setAttribute("aria-hidden", "true");
-        holder.append(lines, h("div", { class: "ae-head" }, node("answer", null, "", h("b", null, "Your answer"), thesisState(), thesis())), cols,
-          E.other ? h("div", { class: "ae-side" }, box("other", E.other, "ae-other", true)) : "");
+        holder.append(lines, div_("ae-head", node("answer", null, "", h("b", null, "Your answer"), thesisState(), thesis())), cols,
+          E.other ? div_("ae-side", box("other", E.other, "ae-other", true)) : "");
         if (focused) { const n = holder.querySelector('[data-f="' + focused + '"]'); if (n) quietFocus(n); }
         wires();
       };
@@ -564,7 +564,7 @@
         const words = h("textarea", { class: "ae-field", placeholder: "Write it the way you would say it" });
         words.value = got(b).text;
         words.oninput = () => { S.map[b.label] = { text: words.value, done: false }; keep(); grow(words); done.disabled = !has(b); fill(); };
-        panel.append(h("div", { class: "ae-box" },
+        panel.append(div_("ae-box",
           b.where && p("ae-meta", "In your notes: " + b.where),
           h("h3", { class: "ae-h3" }, b.label),
           p("ae-p", b.ask || "How does this help answer the question?"),
@@ -589,7 +589,7 @@
           input.oninput = () => { S.th[i] = input.value; keep(); sentence.textContent = thesis() || "Nothing written yet."; };
           return h("label", { class: "ae-label" }, h("span", null, label), input);
         }),
-        h("div", { class: "ae-box" }, p("ae-meta", "Your answer, made only of your words"), sentence),
+        div_("ae-box", p("ae-meta", "Your answer, made only of your words"), sentence),
         row(btn("", "See the outline", () => go(3))),
       ];
     };
@@ -606,18 +606,18 @@
         } else if (s.other) { if (!covered(E.other)) missing.push("the other side"); }
         else if (s.end) { if (thesisState() !== "Covered") missing.push("finish your answer first"); }
         else thesisParts().forEach((t, j) => t || missing.push(THESIS[j][0].toLowerCase()));
-        return h("div", { class: "ae-sec" }, h("div", null, h("h3", { class: "ae-h3" }, s.name),
+        return div_("ae-sec", h("div", null, h("h3", { class: "ae-h3" }, s.name),
           s.end ? !missing.length && p("ae-miss", "Come back to your answer, in new words.") : mine(s).map((t) => p("ae-theirs", t)),
           missing.length && p("ae-miss", "Still missing: " + missing.join(", "))),
-          budget[i] > 0 && h("span", { class: "ae-wd" }, budget[i] + " words"));
+          budget[i] > 0 && span_("ae-wd", budget[i] + " words"));
       });
       const plan = () => "Check my essay plan. Point out gaps and weak links. Do not write it for me.\nQuestion: " + E.question +
         "\nMy answer: " + (thesis() || "(not written yet)") +
         sections.filter((s) => s.point || s.other).map((s) => "\n" + s.name + ": " + (mine(s).join(" / ") || "(nothing yet)")).join("");
       return [
         p("ae-meta", "Your words, in essay order"),
-        h("div", { class: "ae-list" }, rows),
-        E.words > 0 && h("div", { class: "ae-total" }, h("span", null, "Total"), h("span", null, E.words + " words")),
+        div_("ae-list", rows),
+        E.words > 0 && div_("ae-total", h("span", null, "Total"), h("span", null, E.words + " words")),
         row(btn("ae-go", "Ask ChatGPT to check my plan", () => send(api, plan(), holder)), btn("", "Start writing", () => go(4))),
         holder,
       ];
@@ -645,7 +645,7 @@
       const area = h("textarea", { class: "ae-field", "aria-label": "Your writing for " + s.name, placeholder: "Write this part in your own words" });
       area.value = written(s);
       area.oninput = () => { S.text[s.name] = area.value; keep(); grow(area); counts(); };
-      const show = (...kids) => { help.textContent = ""; help.append(h("div", { class: "ae-box ae-help" }, ...kids)); help.scrollIntoView({ block: "nearest" }); };
+      const show = (...kids) => { help.textContent = ""; help.append(div_("ae-box ae-help", ...kids)); help.scrollIntoView({ block: "nearest" }); };
       const stuck = () => {
         const given = s.point ? s.point.stuck : s.other ? E.other.stuck : [];
         const asks = s.point ? [s.point.ask, ...s.point.facts.map((f) => f.ask)] : s.other ? [E.other.ask] : s.end ? ["After all your evidence, what is your answer to the question?"] : ["What is your answer to the question? Say it in one breath."];
@@ -673,14 +673,14 @@
       counts();
       return {
         nodes: [
-          h("div", { class: "ae-between" }, p("ae-meta", "Part " + (i + 1) + " of " + sections.length), h("div", null, turn("Previous", i - 1), turn("Next", i + 1))),
+          div_("ae-between", p("ae-meta", "Part " + (i + 1) + " of " + sections.length), h("div", null, turn("Previous", i - 1), turn("Next", i + 1))),
           h("h3", { class: "ae-h3" }, s.name),
-          h("div", { class: "ae-write" },
-            h("div", { class: "ae-outline" }, p("ae-meta", "Your outline"), own.length ? own.map((t) => p("ae-theirs", t)) : p("ae-miss", "Nothing from you here yet."), cover, points),
+          div_("ae-write",
+            div_("ae-outline", p("ae-meta", "Your outline"), own.length ? own.map((t) => p("ae-theirs", t)) : p("ae-miss", "Nothing from you here yet."), cover, points),
             h("div", null, area, h("p", { class: "ae-meta ae-between" }, counter, all))),
           row(btn("", "Stuck?", stuck), btn("", "What is missing here", lacking), btn("", "Make this clearer", clearer)),
           help,
-          h("div", { class: "ae-end" }, sendIt),
+          div_("ae-end", sendIt),
           sent,
         ],
         after: () => grow(area),
@@ -700,9 +700,9 @@
       root.append(...[
         p("ae-meta", "Essay helper" + (E.subject ? ", " + $low(E.subject) : "")),
         S.step > 0 && E.question && h("h2", { class: "ae-h" }, E.question),
-        h("div", { class: "ae-stages" },
-          h("div", { class: "ae-stage" }, h("span", null, "Prep"), h("div", { class: "ae-steps" }, ["1 The question", "2 The map", "3 Your answer", "4 The outline"].map((t, i) => step(i, t)))),
-          h("div", { class: "ae-stage" }, h("span", null, "Write"), h("div", { class: "ae-steps" }, step(4, "5 Write")))),
+        div_("ae-stages",
+          div_("ae-stage", h("span", null, "Prep"), div_("ae-steps", ["1 The question", "2 The map", "3 Your answer", "4 The outline"].map((t, i) => step(i, t)))),
+          div_("ae-stage", h("span", null, "Write"), div_("ae-steps", step(4, "5 Write")))),
         ...(view.nodes || view).flat(3),
         !lasting() && p("ae-note", "Your words stay while this page is open. Send them to ChatGPT to keep them."),
       ].filter($yes));
